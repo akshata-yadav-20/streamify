@@ -44,4 +44,17 @@ userSchema.methods.toPublicJSON = function toPublicJSON() {
   };
 };
 
+/** Minimal profile other users (friends, search results) may see. */
+userSchema.methods.toCardJSON = function toCardJSON() {
+  return {
+    id: this._id.toString(),
+    name: this.name,
+    avatarUrl: this.avatarUrl,
+    bio: this.bio,
+    nativeLanguage: this.nativeLanguage,
+    learningLanguage: this.learningLanguage,
+    lastSeen: this.lastSeen,
+  };
+};
+
 export const User = mongoose.model('User', userSchema);

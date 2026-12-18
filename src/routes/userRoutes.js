@@ -1,14 +1,17 @@
 import { Router } from 'express';
-import { updateMe } from '../controllers/userController.js';
+import { updateMe, searchUsers, blockUser, unblockUser } from '../controllers/userController.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 const router = Router();
 
+router.use(requireAuth);
+
+router.get('/search', asyncHandler(searchUsers));
+
 router.patch(
   '/me',
-  requireAuth,
   validate({
     body: {
       name: { type: 'string', minLength: 2, maxLength: 40 },
@@ -22,5 +25,8 @@ router.patch(
   }),
   asyncHandler(updateMe)
 );
+
+router.post('/:userId/block', asyncHandler(blockUser));
+router.delete('/:userId/block', asyncHandler(unblockUser));
 
 export { router as userRoutes };

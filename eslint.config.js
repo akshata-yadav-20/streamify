@@ -12,11 +12,11 @@ export default [
   },
   {
     // Backend, tooling and tests run in Node.
-    files: ['src/**/*.js', 'tests/**/*.js', '*.js'],
+    files: ['src/**/*.js', 'tests/**/*.{js,mjs}', '*.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
-      globals: { ...globals.node },
+      globals: { ...globals.node, fetch: 'readonly' },
     },
   },
   {

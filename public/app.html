@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="/css/themes.css" />
     <link rel="stylesheet" href="/css/base.css" />
     <link rel="stylesheet" href="/css/components.css" />
+    <link rel="stylesheet" href="/css/layout.css" />
     <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
@@ -27,30 +28,19 @@
       </div>
     </header>
 
-    <main class="container" style="padding-block: var(--space-6)">
-      <div id="loading-state" class="empty-state">
-        <div class="spinner" style="margin: 0 auto var(--space-3)"></div>
-        Loading…
-      </div>
+    <div class="app-layout">
+      <aside id="sidebar" class="sidebar" aria-label="Friends and requests"></aside>
 
-      <section id="app-content" hidden>
-        <h1 style="margin-bottom: var(--space-2)">
-          Welcome, <span id="welcome-name">there</span> 👋
-        </h1>
-        <p style="color: var(--color-text-muted); margin-bottom: var(--space-5)">
-          Your profile is ready. Friends, chat and video calls arrive in the next phases.
-        </p>
-
-        <div class="card empty-state">
+      <main class="app-main" id="app-main">
+        <div class="empty-state">
           <div class="empty-state__icon" aria-hidden="true">💬</div>
-          <p>No conversations yet.</p>
-          <p style="font-size: var(--text-sm)">
-            You will be able to search for friends and start chatting here.
-          </p>
+          <p>Select a friend to start chatting</p>
+          <p class="empty-state__hint">Messaging and video calls arrive in the next phases.</p>
         </div>
-      </section>
-    </main>
+      </main>
+    </div>
 
+    <script src="/socket.io/socket.io.js"></script>
     <script type="module" src="/js/pages/app.js"></script>
   </body>
 </html>

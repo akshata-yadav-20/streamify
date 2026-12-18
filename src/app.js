@@ -16,7 +16,17 @@ export function createApp() {
   const app = express();
 
   app.disable('x-powered-by');
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+          // Socket.io upgrades to a WebSocket on the same origin.
+          'connect-src': ["'self'", 'ws:', 'wss:'],
+        },
+      },
+    })
+  );
   app.use(compression());
   app.use(morgan(isProduction ? 'combined' : 'dev', { skip: () => isTest }));
   app.use(express.json({ limit: '1mb' }));

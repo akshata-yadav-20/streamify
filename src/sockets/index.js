@@ -1,15 +1,20 @@
+import { setIO } from './io.js';
+import { socketAuth } from './auth.js';
+import { initPresence } from './presence.js';
+
 /**
  * Socket.io bootstrap.
- * Namespaces/handlers are added in later phases:
- * - Phase 2: auth middleware + presence
- * - Phase 3: chat events
- * - Phase 4: call signaling
+ * - Handshake is authenticated with the httpOnly JWT cookie (socketAuth).
+ * - Every authenticated socket joins its personal room `user:<id>` and
+ *   participates in presence tracking.
+ * Phase 3 adds chat handlers, Phase 4 call signaling.
  */
 export function initSockets(io) {
+  setIO(io);
+
+  io.use(socketAuth);
+
   io.on('connection', (socket) => {
-    console.log(`[socket] connected ${socket.id}`);
-    socket.on('disconnect', () => {
-      console.log(`[socket] disconnected ${socket.id}`);
-    });
+    initPresence(io, socket);
   });
 }

@@ -10,8 +10,8 @@ MVP (in progress):
 
 - [x] Auth (register / login / logout, JWT httpOnly cookie)
 - [x] Onboarding profile
-- [ ] Friends, requests, blocking
-- [ ] Presence (online / offline / last seen)
+- [x] Friends, requests, blocking
+- [x] Presence (online / offline / last seen)
 - [ ] 1:1 chat with typing indicators, receipts, unread counts, pagination
 - [ ] 1:1 video calls with device picker, mute, camera toggle, call history
 - [ ] Settings: profile, avatar, theme, password
@@ -37,14 +37,24 @@ Set `MONGODB_URI` to use MongoDB Atlas or a local MongoDB server instead.
 All responses use the envelope `{ success: true, data }` or `{ success: false, message }`.
 Authentication is a JWT in an httpOnly `streamify_token` cookie.
 
-| Method | Route                | Description                                 |
-| ------ | -------------------- | ------------------------------------------- |
-| GET    | `/api/health`        | Health check (uptime, DB status)            |
-| POST   | `/api/auth/register` | Create account (email, password) and log in |
-| POST   | `/api/auth/login`    | Log in (email, password)                    |
-| POST   | `/api/auth/logout`   | Clear the session cookie                    |
-| GET    | `/api/auth/me`       | Current user (requires auth)                |
-| PATCH  | `/api/users/me`      | Update own profile / finish onboarding      |
+| Method | Route                               | Description                                                   |
+| ------ | ----------------------------------- | ------------------------------------------------------------- |
+| GET    | `/api/health`                       | Health check (uptime, DB status)                              |
+| POST   | `/api/auth/register`                | Create account (email, password) and log in                   |
+| POST   | `/api/auth/login`                   | Log in (email, password)                                      |
+| POST   | `/api/auth/logout`                  | Clear the session cookie                                      |
+| GET    | `/api/auth/me`                      | Current user (requires auth)                                  |
+| PATCH  | `/api/users/me`                     | Update own profile / finish onboarding                        |
+| GET    | `/api/users/search?q=`              | Search people by display name                                 |
+| POST   | `/api/users/:userId/block`          | Block a user (removes friendship)                             |
+| DELETE | `/api/users/:userId/block`          | Unblock a user                                                |
+| GET    | `/api/friends`                      | Friends list with live presence                               |
+| GET    | `/api/friends/requests`             | Pending incoming + outgoing requests                          |
+| POST   | `/api/friends/requests`             | Send request `{ userId }` (accepts if they already asked you) |
+| POST   | `/api/friends/requests/:id/accept`  | Accept a request                                              |
+| POST   | `/api/friends/requests/:id/decline` | Decline a request                                             |
+| DELETE | `/api/friends/requests/:id`         | Cancel your outgoing request                                  |
+| DELETE | `/api/friends/:userId`              | Unfriend                                                      |
 
 ## Scripts
 

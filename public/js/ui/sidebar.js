@@ -1,0 +1,428 @@
+import { api } from '../api.js';
+import { store } from '../store.js';
+import { getSocket } from '../socket.js';
+import { toast } from './toast.js';
+import { el, clear, initials } from '../utils/dom.js';
+import { relativeTime } from '../utils/time.js';
+
+/**
+ * Sidebar: friends list with live presence, request inbox and user search.
+ * Exports mount(container) / unmount() and cleans up all listeners.
+ */
+
+let root = null;
+let friendsListEl = null;
+let incomingEl = null;
+let outgoingEl = null;
+let searchResultsEl = null;
+let searchInput = null;
+let requestsBadge = null;
+let searchTimer = null;
+let cleanups = [];
+
+function avatarNode(user, extra = '') {
+  const node = el('span', { class: `avatar ${extra}`.trim(), 'aria-hidden': 'true' });
+  if (user.avatarUrl) node.append(el('img', { src: user.avatarUrl, alt: '' }));
+  else node.textContent = initials(user.name);
+  return node;
+}
+
+function statusText(friend) {
+  if (friend.online) return 'Online';
+  if (!friend.lastSeen) return 'Offline';
+  return `Last seen ${relativeTime(friend.lastSeen)}`;
+}
+
+/* ---------------- Friends ---------------- */
+
+function renderFriends() {
+  if (!friendsListEl) return;
+  const friends = store.get('friends') ?? [];
+  clear(friendsListEl);
+
+  if (friends.length === 0) {
+    friendsListEl.append(
+      el(
+        'li',
+        { class: 'empty-state empty-state--sm' },
+        el('div', { class: 'empty-state__icon', 'aria-hidden': 'true' }, '👋'),
+        el('p', {}, 'No friends yet.'),
+        el('p', { class: 'empty-state__hint' }, 'Search for people by name above.')
+      )
+    );
+    return;
+  }
+
+  for (const friend of friends) {
+    friendsListEl.append(
+      el(
+        'li',
+        { class: 'friend-item', dataset: { userId: friend.id } },
+        el('span', {
+          class: `presence-dot${friend.online ? ' presence-dot--online' : ''}`,
+          'aria-label': friend.online ? 'Online' : 'Offline',
+        }),
+        avatarNode(friend),
+        el(
+          'div',
+          { class: 'friend-item__info' },
+          el('span', { class: 'friend-item__name' }, friend.name),
+          el('span', { class: 'friend-item__status' }, statusText(friend))
+        ),
+        el(
+          'details',
+          { class: 'menu' },
+          el('summary', { 'aria-label': `Actions for ${friend.name}` }, '⋯'),
+          el(
+            'button',
+            { type: 'button', class: 'menu__item', onClick: () => blockFriend(friend) },
+            'Block'
+          ),
+          el(
+            'button',
+            {
+              type: 'button',
+              class: 'menu__item menu__item--danger',
+              onClick: () => removeFriend(friend),
+            },
+            'Remove friend'
+          )
+        )
+      )
+    );
+  }
+}
+
+async function removeFriend(friend) {
+  if (!confirm(`Remove ${friend.name} from your friends?`)) return;
+  try {
+    await api.delete(`/friends/${friend.id}`);
+    toast(`Removed ${friend.name}`, { type: 'success' });
+    await loadAll();
+  } catch (error) {
+    toast(error.message, { type: 'error' });
+  }
+}
+
+async function blockFriend(friend) {
+  if (!confirm(`Block ${friend.name}? They will be removed from your friends.`)) return;
+  try {
+    await api.post(`/users/${friend.id}/block`);
+    toast(`Blocked ${friend.name}`, { type: 'success' });
+    await loadAll();
+  } catch (error) {
+    toast(error.message, { type: 'error' });
+  }
+}
+
+/* ---------------- Requests ---------------- */
+
+function requestRow(request, direction) {
+  const user = request.user;
+  return el(
+    'li',
+    { class: 'friend-item' },
+    avatarNode(user),
+    el(
+      'div',
+      { class: 'friend-item__info' },
+      el('span', { class: 'friend-item__name' }, user.name),
+      el(
+        'span',
+        { class: 'friend-item__status' },
+        direction === 'incoming' ? 'Wants to be friends' : 'Request sent'
+      )
+    ),
+    el(
+      'div',
+      { class: 'friend-item__actions' },
+      direction === 'incoming'
+        ? [
+            el(
+              'button',
+              {
+                type: 'button',
+                class: 'btn btn--small',
+                onClick: () => actOnRequest(request.id, 'accept'),
+              },
+              'Accept'
+            ),
+            el(
+              'button',
+              {
+                type: 'button',
+                class: 'btn btn--small btn--ghost',
+                onClick: () => actOnRequest(request.id, 'decline'),
+              },
+              'Decline'
+            ),
+          ]
+        : el(
+            'button',
+            {
+              type: 'button',
+              class: 'btn btn--small btn--ghost',
+              onClick: () => cancelRequest(request.id),
+            },
+            'Cancel'
+          )
+    )
+  );
+}
+
+function renderRequests() {
+  if (!incomingEl) return;
+  const { incoming = [], outgoing = [] } = store.get('requests') ?? {};
+
+  requestsBadge.textContent = incoming.length > 0 ? String(incoming.length) : '';
+  requestsBadge.hidden = incoming.length === 0;
+
+  clear(incomingEl);
+  clear(outgoingEl);
+
+  if (incoming.length === 0) {
+    incomingEl.append(el('li', { class: 'empty-state empty-state--sm' }, 'No incoming requests.'));
+  } else {
+    for (const request of incoming) incomingEl.append(requestRow(request, 'incoming'));
+  }
+
+  if (outgoing.length === 0) {
+    outgoingEl.append(el('li', { class: 'empty-state empty-state--sm' }, 'No sent requests.'));
+  } else {
+    for (const request of outgoing) outgoingEl.append(requestRow(request, 'outgoing'));
+  }
+}
+
+async function actOnRequest(requestId, action) {
+  try {
+    await api.post(`/friends/requests/${requestId}/${action}`);
+    toast(action === 'accept' ? 'Friend request accepted' : 'Friend request declined', {
+      type: 'success',
+    });
+    await loadAll();
+  } catch (error) {
+    toast(error.message, { type: 'error' });
+  }
+}
+
+async function cancelRequest(requestId) {
+  try {
+    await api.delete(`/friends/requests/${requestId}`);
+    await loadAll();
+  } catch (error) {
+    toast(error.message, { type: 'error' });
+  }
+}
+
+/* ---------------- Search ---------------- */
+
+const relationActions = {
+  none: (user) => addButton(user, 'Add', 'btn'),
+  'pending-in': (user) => addButton(user, 'Accept', 'btn'),
+  'pending-out': () =>
+    el('button', { type: 'button', class: 'btn btn--small btn--ghost', disabled: true }, 'Sent'),
+  friend: () =>
+    el('button', { type: 'button', class: 'btn btn--small btn--ghost', disabled: true }, 'Friends'),
+};
+
+function addButton(user, label, variant) {
+  return el(
+    'button',
+    {
+      type: 'button',
+      class: `btn btn--small ${variant === 'btn' ? '' : variant}`.trim(),
+      onClick: async () => {
+        try {
+          await api.post('/friends/requests', { userId: user.id });
+          toast(`Request sent to ${user.name}`, { type: 'success' });
+          await loadAll();
+          await runSearch();
+        } catch (error) {
+          toast(error.message, { type: 'error' });
+        }
+      },
+    },
+    label
+  );
+}
+
+function renderSearchResults(users) {
+  clear(searchResultsEl);
+  if (users.length === 0) {
+    searchResultsEl.append(el('li', { class: 'empty-state empty-state--sm' }, 'No people found.'));
+    return;
+  }
+
+  for (const user of users) {
+    searchResultsEl.append(
+      el(
+        'li',
+        { class: 'friend-item' },
+        avatarNode(user),
+        el(
+          'div',
+          { class: 'friend-item__info' },
+          el('span', { class: 'friend-item__name' }, user.name),
+          el(
+            'span',
+            { class: 'friend-item__status' },
+            user.online ? 'Online' : `Last seen ${relativeTime(user.lastSeen)}`
+          )
+        ),
+        (relationActions[user.relation] ?? relationActions.none)(user)
+      )
+    );
+  }
+}
+
+async function runSearch() {
+  const q = searchInput.value.trim();
+  if (q.length < 2) {
+    searchResultsEl.hidden = true;
+    return;
+  }
+
+  try {
+    const { users } = await api.get(`/users/search?q=${encodeURIComponent(q)}`);
+    searchResultsEl.hidden = false;
+    renderSearchResults(users);
+  } catch (error) {
+    toast(error.message, { type: 'error' });
+  }
+}
+
+/* ---------------- Wiring ---------------- */
+
+async function loadAll() {
+  const [{ friends }, requests] = await Promise.all([
+    api.get('/friends'),
+    api.get('/friends/requests'),
+  ]);
+  store.set('friends', friends);
+  store.set('requests', requests);
+}
+
+function onPresenceUpdate({ userId, online, lastSeen }) {
+  const friends = store.get('friends');
+  if (!friends) return;
+
+  const index = friends.findIndex((f) => f.id === userId);
+  if (index === -1) return;
+
+  const next = friends.slice();
+  next[index] = { ...next[index], online, lastSeen: lastSeen ?? next[index].lastSeen };
+  store.set('friends', next);
+}
+
+function switchTab(tab) {
+  for (const button of root.querySelectorAll('[data-tab]')) {
+    button.setAttribute('aria-selected', String(button.dataset.tab === tab));
+  }
+  root.querySelector('#friends-panel').hidden = tab !== 'friends';
+  root.querySelector('#requests-panel').hidden = tab !== 'requests';
+}
+
+function build() {
+  clear(root);
+
+  searchInput = el('input', {
+    class: 'input',
+    type: 'search',
+    placeholder: 'Search people by name…',
+    'aria-label': 'Search people by name',
+  });
+  searchInput.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(runSearch, 300);
+  });
+
+  searchResultsEl = el('ul', { class: 'friend-list search-results', hidden: true });
+
+  const friendsTab = el(
+    'button',
+    {
+      type: 'button',
+      class: 'sidebar__tab',
+      dataset: { tab: 'friends' },
+      role: 'tab',
+      'aria-selected': 'true',
+      onClick: () => switchTab('friends'),
+    },
+    'Friends'
+  );
+
+  requestsBadge = el('span', { class: 'badge', hidden: true });
+
+  const requestsTab = el(
+    'button',
+    {
+      type: 'button',
+      class: 'sidebar__tab',
+      dataset: { tab: 'requests' },
+      role: 'tab',
+      'aria-selected': 'false',
+      onClick: () => switchTab('requests'),
+    },
+    'Requests',
+    requestsBadge
+  );
+
+  friendsListEl = el('ul', { class: 'friend-list', 'aria-label': 'Friends' });
+  incomingEl = el('ul', { class: 'friend-list', 'aria-label': 'Incoming requests' });
+  outgoingEl = el('ul', { class: 'friend-list', 'aria-label': 'Sent requests' });
+
+  root.append(
+    el(
+      'div',
+      { class: 'sidebar__header' },
+      el('h2', { class: 'sidebar__title' }, 'Friends'),
+      searchInput,
+      searchResultsEl
+    ),
+    el('div', { class: 'sidebar__tabs', role: 'tablist' }, friendsTab, requestsTab),
+    el(
+      'div',
+      { class: 'sidebar__body' },
+      el('div', { id: 'friends-panel' }, friendsListEl),
+      el(
+        'div',
+        { id: 'requests-panel', hidden: true },
+        el('h3', { class: 'sidebar__section-title' }, 'Incoming'),
+        incomingEl,
+        el('h3', { class: 'sidebar__section-title' }, 'Sent'),
+        outgoingEl
+      )
+    )
+  );
+}
+
+export function mount(container) {
+  root = container;
+  build();
+
+  const socket = getSocket();
+  const onFriendUpdate = () => {
+    loadAll().catch((error) => toast(error.message, { type: 'error' }));
+  };
+  socket?.on('friend:update', onFriendUpdate);
+  socket?.on('presence:update', onPresenceUpdate);
+
+  const unsubFriends = store.subscribe('friends', renderFriends);
+  const unsubRequests = store.subscribe('requests', renderRequests);
+
+  cleanups = [
+    () => socket?.off('friend:update', onFriendUpdate),
+    () => socket?.off('presence:update', onPresenceUpdate),
+    unsubFriends,
+    unsubRequests,
+  ];
+
+  loadAll().catch((error) => toast(error.message, { type: 'error' }));
+}
+
+export function unmount() {
+  for (const cleanup of cleanups) cleanup();
+  cleanups = [];
+  clearTimeout(searchTimer);
+  root = null;
+}
