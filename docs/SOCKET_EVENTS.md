@@ -32,12 +32,41 @@ user id from the authenticated socket - never user ids sent by the client.
 | --------------- | --------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `friend:update` | server → client | `{ type }` | Hint to refresh friends/requests UI. `type` is one of `request`, `accepted`, `declined`, `cancelled`, `removed`, `blocked`. |
 
+### Chat
+
+All chat events are addressed to each participant's personal room `user:<id>`.
+The server verifies that the socket user belongs to the conversation before
+relaying anything, and the sender is always the authenticated socket user.
+
+| Event               | Direction       | Payload                            | Notes                                                                      |
+| ------------------- | --------------- | ---------------------------------- | -------------------------------------------------------------------------- |
+| `message:send`      | client → server | `{ conversationId, text }` + ack   | Ack: `{ ok: true, message }` or `{ ok: false, error }`. Text 1-2000 chars. |
+| `message:new`       | server → client | serialized message                 | Sent to every other participant.                                           |
+| `message:delivered` | server → client | `{ conversationId, by: [userId] }` | Recipient was online (or fetched history) - shows the second check mark.   |
+| `message:read`      | client → server | `{ conversationId }` + ack         | Marks all messages in the conversation as read by me.                      |
+| `message:read`      | server → client | `{ conversationId, by: [userId] }` | Read receipt to the sender.                                                |
+| `typing:start`      | client → server | `{ conversationId }`               | Relayed as `typing:start` with `{ conversationId, userId, name }`.         |
+| `typing:stop`       | client → server | `{ conversationId }`               | Same relay shape as above.                                                 |
+
+Message shape:
+
+```json
+{
+  "id": "…",
+  "conversationId": "…",
+  "sender": { "id": "…", "name": "Ada", "avatarUrl": "" },
+  "text": "Hello!",
+  "attachments": [],
+  "replyTo": null,
+  "readBy": ["userId"],
+  "deliveredTo": ["userId"],
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "editedAt": null,
+  "deletedAt": null
+}
+```
+
 ## Planned events
-
-### Chat (Phase 3)
-
-- Client → server: `message:send`, `typing:start`, `typing:stop`
-- Server → client: `message:new`, `message:delivered`, `message:read`
 
 ### Calls (Phase 4)
 

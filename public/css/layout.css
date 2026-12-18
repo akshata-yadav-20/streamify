@@ -129,6 +129,26 @@
   background: var(--color-surface-2);
 }
 
+.friend-item--active,
+.friend-item--active:hover {
+  background: var(--color-brand-soft);
+}
+
+.friend-item__open {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  border-radius: var(--radius-md);
+}
+
 .friend-item__info {
   display: flex;
   flex-direction: column;

@@ -2,12 +2,13 @@ import { api } from '../api.js';
 import { store } from '../store.js';
 import { getSocket } from '../socket.js';
 import { toast } from './toast.js';
-import { el, clear, initials } from '../utils/dom.js';
+import { avatarNode } from './avatar.js';
+import { el, clear } from '../utils/dom.js';
 import { relativeTime } from '../utils/time.js';
 
 /**
- * Sidebar: friends list with live presence, request inbox and user search.
- * Exports mount(container) / unmount() and cleans up all listeners.
+ * Sidebar: friends list with live presence and unread badges, request inbox
+ * and user search. Exports mount(container) / unmount().
  */
 
 let root = null;
@@ -20,17 +21,20 @@ let requestsBadge = null;
 let searchTimer = null;
 let cleanups = [];
 
-function avatarNode(user, extra = '') {
-  const node = el('span', { class: `avatar ${extra}`.trim(), 'aria-hidden': 'true' });
-  if (user.avatarUrl) node.append(el('img', { src: user.avatarUrl, alt: '' }));
-  else node.textContent = initials(user.name);
-  return node;
-}
-
 function statusText(friend) {
   if (friend.online) return 'Online';
   if (!friend.lastSeen) return 'Offline';
   return `Last seen ${relativeTime(friend.lastSeen)}`;
+}
+
+function unreadFor(friendId) {
+  const conversations = store.get('conversations') ?? [];
+  const conversation = conversations.find((c) => c.otherUser?.id === friendId);
+  return conversation?.unreadCount ?? 0;
+}
+
+function selectFriend(friend) {
+  store.set('activeFriend', friend);
 }
 
 /* ---------------- Friends ---------------- */
@@ -38,6 +42,7 @@ function statusText(friend) {
 function renderFriends() {
   if (!friendsListEl) return;
   const friends = store.get('friends') ?? [];
+  const activeFriend = store.get('activeFriend');
   clear(friendsListEl);
 
   if (friends.length === 0) {
@@ -54,20 +59,39 @@ function renderFriends() {
   }
 
   for (const friend of friends) {
+    const unread = unreadFor(friend.id);
+    const isActive = activeFriend?.id === friend.id;
+
     friendsListEl.append(
       el(
         'li',
-        { class: 'friend-item', dataset: { userId: friend.id } },
-        el('span', {
-          class: `presence-dot${friend.online ? ' presence-dot--online' : ''}`,
-          'aria-label': friend.online ? 'Online' : 'Offline',
-        }),
-        avatarNode(friend),
+        { class: `friend-item${isActive ? ' friend-item--active' : ''}` },
         el(
-          'div',
-          { class: 'friend-item__info' },
-          el('span', { class: 'friend-item__name' }, friend.name),
-          el('span', { class: 'friend-item__status' }, statusText(friend))
+          'button',
+          {
+            class: 'friend-item__open',
+            type: 'button',
+            'aria-current': isActive ? 'true' : 'false',
+            onClick: () => selectFriend(friend),
+          },
+          el('span', {
+            class: `presence-dot${friend.online ? ' presence-dot--online' : ''}`,
+            'aria-label': friend.online ? 'Online' : 'Offline',
+          }),
+          avatarNode(friend),
+          el(
+            'span',
+            { class: 'friend-item__info' },
+            el('span', { class: 'friend-item__name' }, friend.name),
+            el('span', { class: 'friend-item__status' }, statusText(friend))
+          ),
+          unread > 0
+            ? el(
+                'span',
+                { class: 'badge', 'aria-label': `${unread} unread messages` },
+                unread > 99 ? '99+' : String(unread)
+              )
+            : null
         ),
         el(
           'details',
@@ -409,12 +433,16 @@ export function mount(container) {
 
   const unsubFriends = store.subscribe('friends', renderFriends);
   const unsubRequests = store.subscribe('requests', renderRequests);
+  const unsubConversations = store.subscribe('conversations', renderFriends);
+  const unsubActive = store.subscribe('activeFriend', renderFriends);
 
   cleanups = [
     () => socket?.off('friend:update', onFriendUpdate),
     () => socket?.off('presence:update', onPresenceUpdate),
     unsubFriends,
     unsubRequests,
+    unsubConversations,
+    unsubActive,
   ];
 
   loadAll().catch((error) => toast(error.message, { type: 'error' }));

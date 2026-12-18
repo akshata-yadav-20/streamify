@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/css/base.css" />
     <link rel="stylesheet" href="/css/components.css" />
     <link rel="stylesheet" href="/css/layout.css" />
+    <link rel="stylesheet" href="/css/chat.css" />
     <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
@@ -31,13 +32,7 @@
     <div class="app-layout">
       <aside id="sidebar" class="sidebar" aria-label="Friends and requests"></aside>
 
-      <main class="app-main" id="app-main">
-        <div class="empty-state">
-          <div class="empty-state__icon" aria-hidden="true">💬</div>
-          <p>Select a friend to start chatting</p>
-          <p class="empty-state__hint">Messaging and video calls arrive in the next phases.</p>
-        </div>
-      </main>
+      <main class="app-main" id="app-main"></main>
     </div>
 
     <script src="/socket.io/socket.io.js"></script>

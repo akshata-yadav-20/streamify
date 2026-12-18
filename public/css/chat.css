@@ -1,0 +1,216 @@
+/* ============================================================
+   Chat pane: header, message bubbles, composer
+   ============================================================ */
+.chat {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.chat__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.chat__back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  font-size: var(--text-lg);
+  flex-shrink: 0;
+}
+
+.chat__back:hover {
+  background: var(--color-surface-2);
+}
+
+@media (min-width: 768px) {
+  .chat__back {
+    display: none;
+  }
+}
+
+.chat__title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.chat__name {
+  font-weight: 700;
+  font-size: var(--text-md);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat__status {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.chat__typing {
+  font-size: var(--text-xs);
+  color: var(--color-brand);
+  font-style: italic;
+}
+
+.chat__empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* ---------- Message list ---------- */
+.chat__messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  background: var(--color-bg);
+  overscroll-behavior: contain;
+}
+
+.chat__loading {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  padding: var(--space-4);
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  max-width: min(78%, 560px);
+  animation: message-in var(--transition-base);
+}
+
+.message--mine {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.message--theirs {
+  align-self: flex-start;
+  align-items: flex-start;
+}
+
+.message__bubble {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-bubble-in);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  line-height: 1.45;
+}
+
+.message__bubble a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.message--mine .message__bubble {
+  background: var(--color-bubble-out);
+  color: var(--color-bubble-out-text);
+  border-bottom-right-radius: var(--radius-sm);
+}
+
+.message--theirs .message__bubble {
+  border-bottom-left-radius: var(--radius-sm);
+}
+
+.message__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2) 0;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.receipt {
+  letter-spacing: -2px;
+}
+
+.receipt--read {
+  color: var(--color-brand);
+}
+
+.day-separator {
+  align-self: center;
+  margin: var(--space-2) 0;
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+@keyframes message-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- Composer ---------- */
+.chat__composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+
+.chat__input {
+  flex: 1;
+  resize: none;
+  max-height: 120px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  line-height: 1.4;
+}
+
+.chat__input:focus {
+  outline: none;
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 3px var(--color-brand-soft);
+}
+
+/* ---------- Mobile: one pane at a time ---------- */
+@media (max-width: 767px) {
+  .app-layout--chat-active .sidebar {
+    display: none;
+  }
+
+  .app-layout--chat-active .app-main {
+    display: block;
+  }
+}

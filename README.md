@@ -12,7 +12,7 @@ MVP (in progress):
 - [x] Onboarding profile
 - [x] Friends, requests, blocking
 - [x] Presence (online / offline / last seen)
-- [ ] 1:1 chat with typing indicators, receipts, unread counts, pagination
+- [x] 1:1 chat with typing indicators, receipts, unread counts, pagination
 - [ ] 1:1 video calls with device picker, mute, camera toggle, call history
 - [ ] Settings: profile, avatar, theme, password
 
@@ -55,6 +55,9 @@ Authentication is a JWT in an httpOnly `streamify_token` cookie.
 | POST   | `/api/friends/requests/:id/decline` | Decline a request                                             |
 | DELETE | `/api/friends/requests/:id`         | Cancel your outgoing request                                  |
 | DELETE | `/api/friends/:userId`              | Unfriend                                                      |
+| GET    | `/api/conversations`                | My conversations with unread counts                           |
+| POST   | `/api/conversations`                | Open/create a direct chat `{ userId }` (friends only)         |
+| GET    | `/api/conversations/:id/messages`   | History, cursor-paginated (`before`, `limit`)                 |
 
 ## Scripts
 
