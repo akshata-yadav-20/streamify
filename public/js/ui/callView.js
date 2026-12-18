@@ -5,7 +5,8 @@ import { listDevices } from '../webrtc/media.js';
 /**
  * Call UI: incoming-call modal (with ringtone) and the full-screen call view
  * (remote video, draggable local picture-in-picture, media controls,
- * device picker, status + duration).
+ * device picker, in-call chat, emoji reactions, live captions,
+ * status + duration).
  */
 
 let root = null;
@@ -14,6 +15,7 @@ let callEl = null;
 
 let remoteVideo = null;
 let localVideo = null;
+let localWrap = null;
 let remotePlaceholder = null;
 let incomingName = null;
 let incomingAvatar = null;
@@ -22,12 +24,22 @@ let statusEl = null;
 let durationEl = null;
 let micButton = null;
 let camButton = null;
+let screenButton = null;
+let captionButton = null;
 let micSelect = null;
 let camSelect = null;
+let chatPanel = null;
+let chatList = null;
+let chatForm = null;
+let chatInput = null;
+let reactionBar = null;
+let reactionsLayer = null;
+let captionEl = null;
 
 let handlers = {};
 let ringtone = null;
 let drag = null;
+let captionTimer = null;
 
 /* ---------------- Ringtone (Web Audio, no asset needed) ---------------- */
 
@@ -62,7 +74,7 @@ function stopRingtone() {
   ringtone = null;
 }
 
-/* ---------------- Build ---------------- */
+/* ---------------- Build: incoming call ---------------- */
 
 function buildIncoming() {
   incomingAvatar = el('span', { class: 'avatar avatar--lg', 'aria-hidden': 'true' }, '?');
@@ -98,6 +110,16 @@ function buildIncoming() {
         )
       )
     )
+  );
+}
+
+/* ---------------- Build: call view ---------------- */
+
+function control(emoji, label, onClick) {
+  return el(
+    'button',
+    { class: 'call-control', type: 'button', 'aria-label': label, title: label, onClick },
+    emoji
   );
 }
 
@@ -145,13 +167,76 @@ function buildCallView() {
     '📷'
   );
 
+  screenButton = control('🖥️', 'Share your screen', () => handlers.onToggleScreen?.());
+  captionButton = control('CC', 'Toggle live captions', () => handlers.onToggleCaptions?.());
+
   micSelect = el('select', { class: 'select', 'aria-label': 'Microphone' });
   camSelect = el('select', { class: 'select', 'aria-label': 'Camera' });
   micSelect.addEventListener('change', () => handlers.onSwitchDevice?.('audio', micSelect.value));
   camSelect.addEventListener('change', () => handlers.onSwitchDevice?.('video', camSelect.value));
 
-  const localWrap = el('div', { class: 'call__local' }, localVideo);
+  localWrap = el('div', { class: 'call__local' }, localVideo);
   wireDrag(localWrap);
+
+  // In-call chat
+  chatList = el('ul', { class: 'call-chat__list', 'aria-label': 'In-call messages' });
+  chatInput = el('input', {
+    class: 'input call-chat__input',
+    type: 'text',
+    maxlength: '500',
+    placeholder: 'Message the call…',
+    'aria-label': 'Message the call',
+  });
+  chatForm = el(
+    'form',
+    { class: 'call-chat__form' },
+    chatInput,
+    el('button', { class: 'btn btn--small', type: 'submit' }, 'Send')
+  );
+  chatForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const text = chatInput.value.trim();
+    if (!text) return;
+    chatInput.value = '';
+    handlers.onSendChat?.(text);
+  });
+
+  chatPanel = el(
+    'aside',
+    { class: 'call-chat', hidden: true, 'aria-label': 'In-call chat' },
+    el('h3', { class: 'call-chat__title' }, 'In-call chat'),
+    chatList,
+    chatForm
+  );
+
+  // Emoji reactions
+  reactionBar = el(
+    'div',
+    { class: 'call-reactions', hidden: true, role: 'group', 'aria-label': 'Send a reaction' },
+    ['👍', '❤️', '😂', '🎉', '😮'].map((emoji) =>
+      el(
+        'button',
+        {
+          class: 'call-reactions__button',
+          type: 'button',
+          'aria-label': `React with ${emoji}`,
+          onClick: () => {
+            handlers.onReaction?.(emoji);
+            reactionBar.hidden = true;
+          },
+        },
+        emoji
+      )
+    )
+  );
+
+  reactionsLayer = el('div', { class: 'call-reactions-layer', 'aria-hidden': 'true' });
+  captionEl = el('div', {
+    class: 'call-captions',
+    hidden: true,
+    role: 'status',
+    'aria-live': 'polite',
+  });
 
   callEl = el(
     'div',
@@ -171,11 +256,24 @@ function buildCallView() {
       durationEl
     ),
     localWrap,
+    chatPanel,
+    reactionsLayer,
+    captionEl,
+    reactionBar,
     el(
       'div',
       { class: 'call__controls' },
       micButton,
       camButton,
+      screenButton,
+      control('💬', 'Open in-call chat', () => {
+        chatPanel.hidden = !chatPanel.hidden;
+        if (!chatPanel.hidden) chatInput.focus();
+      }),
+      control('😀', 'Send a reaction', () => {
+        reactionBar.hidden = !reactionBar.hidden;
+      }),
+      captionButton,
       el(
         'details',
         { class: 'call__devices' },
@@ -201,39 +299,35 @@ function buildCallView() {
 }
 
 /** Drag the local PiP anywhere inside the call overlay. */
-function wireDrag(localWrap) {
-  localWrap.addEventListener('pointerdown', (event) => {
-    const rect = localWrap.getBoundingClientRect();
+function wireDrag(wrap) {
+  wrap.addEventListener('pointerdown', (event) => {
+    const rect = wrap.getBoundingClientRect();
     drag = { offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top };
-    localWrap.setPointerCapture(event.pointerId);
+    wrap.setPointerCapture(event.pointerId);
   });
 
-  localWrap.addEventListener('pointermove', (event) => {
+  wrap.addEventListener('pointermove', (event) => {
     if (!drag || !callEl) return;
     const parent = callEl.getBoundingClientRect();
-    const width = localWrap.offsetWidth;
-    const height = localWrap.offsetHeight;
-
     const left = Math.max(
       8,
-      Math.min(event.clientX - parent.left - drag.offsetX, parent.width - width - 8)
+      Math.min(event.clientX - parent.left - drag.offsetX, parent.width - wrap.offsetWidth - 8)
     );
     const top = Math.max(
       8,
-      Math.min(event.clientY - parent.top - drag.offsetY, parent.height - height - 8)
+      Math.min(event.clientY - parent.top - drag.offsetY, parent.height - wrap.offsetHeight - 8)
     );
-
-    localWrap.style.left = `${left}px`;
-    localWrap.style.top = `${top}px`;
-    localWrap.style.right = 'auto';
-    localWrap.style.bottom = 'auto';
+    wrap.style.left = `${left}px`;
+    wrap.style.top = `${top}px`;
+    wrap.style.right = 'auto';
+    wrap.style.bottom = 'auto';
   });
 
   const endDrag = () => {
     drag = null;
   };
-  localWrap.addEventListener('pointerup', endDrag);
-  localWrap.addEventListener('pointercancel', endDrag);
+  wrap.addEventListener('pointerup', endDrag);
+  wrap.addEventListener('pointercancel', endDrag);
 }
 
 async function populateDevices() {
@@ -290,6 +384,17 @@ export function showCall({ friend }) {
   durationEl.textContent = '00:00';
   callEl.hidden = false;
   localVideo.hidden = false;
+  localWrap.classList.remove('call__local--screen');
+  localWrap.style.left = '';
+  localWrap.style.top = '';
+  localWrap.style.right = '';
+  localWrap.style.bottom = '';
+  clear(chatList);
+  chatPanel.hidden = true;
+  reactionBar.hidden = true;
+  captionEl.hidden = true;
+  captionEl.textContent = '';
+  setScreenSharing(false);
   populateDevices();
 }
 
@@ -331,20 +436,71 @@ export function setCamEnabled(enabled) {
   camButton.setAttribute('aria-label', enabled ? 'Turn camera off' : 'Turn camera on');
 }
 
+export function setScreenSharing(active) {
+  screenButton.classList.toggle('call-control--off', active);
+  screenButton.setAttribute('aria-pressed', String(active));
+  screenButton.setAttribute(
+    'aria-label',
+    active ? 'Stop sharing your screen' : 'Share your screen'
+  );
+  localWrap.classList.toggle('call__local--screen', active);
+}
+
 export function setRemoteMediaState({ kind, enabled }) {
-  const note =
-    kind === 'audio'
-      ? enabled
-        ? ''
-        : 'Peer muted their microphone'
-      : enabled
-        ? ''
-        : 'Peer turned off their camera';
-  if (note) setStatus(note);
+  if (kind === 'audio') setStatus(enabled ? 'Connected' : 'Peer muted their microphone');
+  else if (kind === 'video') setStatus(enabled ? 'Connected' : 'Peer turned off their camera');
+  else if (kind === 'screen') setStatus(enabled ? 'Peer is sharing their screen' : 'Connected');
+}
+
+/* ---------------- In-call chat ---------------- */
+
+export function appendCallChat({ from, text, mine }) {
+  if (!chatList) return;
+  chatList.append(
+    el(
+      'li',
+      { class: `call-chat__item${mine ? ' call-chat__item--mine' : ''}` },
+      el('span', { class: 'call-chat__author' }, mine ? 'You' : from.name),
+      el('span', { class: 'call-chat__text' }, text)
+    )
+  );
+  chatList.scrollTop = chatList.scrollHeight;
+}
+
+/* ---------------- Reactions ---------------- */
+
+export function showReaction({ emoji, mine }) {
+  if (!reactionsLayer) return;
+  const node = el('span', { class: `call-reaction${mine ? ' call-reaction--mine' : ''}` }, emoji);
+  node.style.left = `${40 + Math.random() * 20}%`;
+  reactionsLayer.append(node);
+  setTimeout(() => node.remove(), 2500);
+}
+
+/* ---------------- Captions ---------------- */
+
+export function setCaptionsEnabled(enabled) {
+  captionButton.classList.toggle('call-control--off', enabled);
+  captionButton.setAttribute('aria-pressed', String(enabled));
+  if (!enabled) {
+    captionEl.hidden = true;
+    captionEl.textContent = '';
+  }
+}
+
+export function setCaption(text) {
+  if (!text) return;
+  captionEl.hidden = false;
+  captionEl.textContent = text;
+  clearTimeout(captionTimer);
+  captionTimer = setTimeout(() => {
+    captionEl.hidden = true;
+  }, 6000);
 }
 
 export function unmount() {
   stopRingtone();
+  clearTimeout(captionTimer);
   clear(root);
   root = null;
 }

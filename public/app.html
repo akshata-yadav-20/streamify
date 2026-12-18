@@ -12,6 +12,8 @@
     <link rel="stylesheet" href="/css/chat.css" />
     <link rel="stylesheet" href="/css/call.css" />
     <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#6c5ce7" />
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -23,6 +25,15 @@
 
       <div class="topbar__actions">
         <button id="theme-toggle" class="theme-toggle" type="button">🌙 Dark</button>
+        <button
+          id="notifications-toggle"
+          class="theme-toggle"
+          type="button"
+          aria-label="Enable notifications"
+          title="Notifications"
+        >
+          🔕
+        </button>
         <a
           class="theme-toggle"
           href="/settings.html"
@@ -48,6 +59,7 @@
     <div id="call-root"></div>
 
     <script src="/socket.io/socket.io.js"></script>
+    <script src="/js/pwa-register.js"></script>
     <script type="module" src="/js/pages/app.js"></script>
   </body>
 </html>

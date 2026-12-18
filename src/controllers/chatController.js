@@ -39,7 +39,7 @@ export function serializeMessage(message) {
 
 function serializeConversation(conversation, meId, unreadCount = 0) {
   const others = conversation.participants.filter((p) => !sameId(p, meId));
-  const other = others[0] ?? null;
+  const other = conversation.type === 'direct' ? (others[0] ?? null) : null;
 
   return {
     id: conversation._id.toString(),
@@ -127,6 +127,130 @@ export async function openConversation(req, res) {
 
   const populated = await conversation.populate('participants');
   res.json({ success: true, data: { conversation: serializeConversation(populated, me._id) } });
+}
+
+/** Notify every participant of a conversation about a change. */
+function notifyConversation(conversation, event = 'conversation:update') {
+  const io = getIO();
+  if (!io) return;
+  for (const participant of conversation.participants) {
+    io.to(`user:${participant}`).emit(event, {
+      conversationId: conversation._id.toString(),
+    });
+  }
+}
+
+/** Ensure every id belongs to a friend of the requester. */
+async function assertFriends(me, ids) {
+  if (ids.length === 0) return;
+  const friendships = await FriendRequest.countDocuments({
+    status: 'accepted',
+    $or: ids.flatMap((id) => [
+      { from: me._id, to: id },
+      { from: id, to: me._id },
+    ]),
+  });
+  if (friendships < ids.length) throw httpError(403, 'You can only add friends');
+}
+
+/** POST /api/conversations/group { name, participantIds } */
+export async function createGroup(req, res) {
+  const me = req.user;
+  const name = String(req.body.name ?? '').trim();
+  if (name.length < 2 || name.length > 60) {
+    throw httpError(400, 'Group name must be 2-60 characters');
+  }
+
+  const ids = [...new Set((req.body.participantIds ?? []).map(String))].filter(
+    (id) => id !== String(me._id)
+  );
+  if (ids.length < 1) throw httpError(400, 'Add at least one friend');
+  if (ids.length > 19) throw httpError(400, 'Groups are limited to 20 people');
+  for (const id of ids) assertObjectId(id, 'participant id');
+  await assertFriends(me, ids);
+
+  const conversation = await Conversation.create({
+    type: 'group',
+    name,
+    participants: [me._id, ...ids],
+  });
+  const populated = await conversation.populate('participants');
+  notifyConversation(populated);
+
+  res
+    .status(201)
+    .json({ success: true, data: { conversation: serializeConversation(populated, me._id) } });
+}
+
+/** Load a conversation the requester belongs to. */
+async function requireMemberConversation(req) {
+  const { conversationId } = req.params;
+  assertObjectId(conversationId, 'conversation id');
+  const conversation = await Conversation.findById(conversationId);
+  if (!conversation) throw httpError(404, 'Conversation not found');
+  if (!conversation.participants.some((p) => sameId(p, req.user))) {
+    throw httpError(403, 'You are not part of this conversation');
+  }
+  return conversation;
+}
+
+/** PATCH /api/conversations/:conversationId/participants { userIds } */
+export async function addMembers(req, res) {
+  const conversation = await requireMemberConversation(req);
+  if (conversation.type !== 'group') throw httpError(400, 'Not a group conversation');
+
+  const ids = [...new Set((req.body.userIds ?? []).map(String))].filter(
+    (id) => !conversation.participants.some((p) => sameId(p, id))
+  );
+  if (ids.length === 0) throw httpError(400, 'No new members to add');
+  if (conversation.participants.length + ids.length > 20) {
+    throw httpError(400, 'Groups are limited to 20 people');
+  }
+  for (const id of ids) assertObjectId(id, 'member id');
+  await assertFriends(req.user, ids);
+
+  conversation.participants.push(...ids);
+  await conversation.save();
+  const populated = await conversation.populate('participants');
+  notifyConversation(populated);
+
+  res.json({
+    success: true,
+    data: { conversation: serializeConversation(populated, req.user._id) },
+  });
+}
+
+/** DELETE /api/conversations/:conversationId/participants/me - leave a group. */
+export async function leaveGroup(req, res) {
+  const conversation = await requireMemberConversation(req);
+  if (conversation.type !== 'group') throw httpError(400, 'Not a group conversation');
+
+  conversation.participants = conversation.participants.filter((p) => !sameId(p, req.user));
+  if (conversation.participants.length === 0) {
+    await Conversation.deleteOne({ _id: conversation._id });
+  } else {
+    await conversation.save();
+    notifyConversation(conversation);
+  }
+  res.json({ success: true, data: { message: 'You left the group' } });
+}
+
+/** DELETE /api/conversations/:conversationId/participants/:userId - remove someone. */
+export async function removeMember(req, res) {
+  const conversation = await requireMemberConversation(req);
+  if (conversation.type !== 'group') throw httpError(400, 'Not a group conversation');
+
+  const { userId } = req.params;
+  assertObjectId(userId, 'member id');
+  if (!conversation.participants.some((p) => sameId(p, userId))) {
+    throw httpError(404, 'That user is not in this group');
+  }
+
+  conversation.participants = conversation.participants.filter((p) => !sameId(p, userId));
+  await conversation.save();
+  notifyConversation(conversation);
+
+  res.json({ success: true, data: { message: 'Member removed' } });
 }
 
 /** GET /api/conversations/:conversationId/messages?before=<messageId>&limit=30 */

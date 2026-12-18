@@ -5,6 +5,7 @@ import { friendRoutes } from './friendRoutes.js';
 import { chatRoutes } from './chatRoutes.js';
 import { webrtcRoutes } from './webrtcRoutes.js';
 import { callRoutes } from './callRoutes.js';
+import { uploadRoutes } from './uploadRoutes.js';
 
 const router = Router();
 
@@ -14,5 +15,6 @@ router.use('/friends', friendRoutes);
 router.use('/conversations', chatRoutes);
 router.use('/webrtc', webrtcRoutes);
 router.use('/calls', callRoutes);
+router.use('/uploads', uploadRoutes);
 
 export { router as apiRoutes };

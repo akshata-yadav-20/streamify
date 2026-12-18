@@ -9,6 +9,11 @@ import { initCallController } from '../webrtc/call.js';
 import { toast } from '../ui/toast.js';
 import { el, initials } from '../utils/dom.js';
 import { initThemeToggle } from '../utils/theme.js';
+import {
+  notificationsSupported,
+  notificationPermission,
+  requestNotificationPermission,
+} from '../notifications.js';
 
 const nameEl = document.getElementById('user-name');
 const avatarEl = document.getElementById('user-avatar');
@@ -19,6 +24,32 @@ function renderUserChip(user) {
   avatarEl.replaceChildren();
   if (user.avatarUrl) avatarEl.append(el('img', { src: user.avatarUrl, alt: '' }));
   else avatarEl.textContent = initials(user.name);
+}
+
+function wireNotifications() {
+  const button = document.getElementById('notifications-toggle');
+  if (!button) return;
+
+  if (!notificationsSupported()) {
+    button.hidden = true;
+    return;
+  }
+
+  const render = () => {
+    const granted = notificationPermission() === 'granted';
+    button.textContent = granted ? '🔔' : '🔕';
+    button.setAttribute('aria-label', granted ? 'Notifications enabled' : 'Enable notifications');
+  };
+
+  render();
+  button.addEventListener('click', async () => {
+    const permission = await requestNotificationPermission();
+    render();
+    if (permission === 'granted') toast('Notifications enabled', { type: 'success' });
+    else if (permission === 'denied') {
+      toast('Notifications are blocked in the browser settings', { type: 'error' });
+    }
+  });
 }
 
 async function init() {
@@ -38,6 +69,8 @@ async function init() {
 
   window.addEventListener('offline', () => toast('You are offline', { type: 'error' }));
   window.addEventListener('online', () => toast('Back online', { type: 'success' }));
+
+  wireNotifications();
 
   connectSocket();
 

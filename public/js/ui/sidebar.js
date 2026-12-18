@@ -7,18 +7,22 @@ import { el, clear } from '../utils/dom.js';
 import { relativeTime, formatDuration } from '../utils/time.js';
 
 /**
- * Sidebar: friends list with live presence and unread badges, request inbox
- * and user search. Exports mount(container) / unmount().
+ * Sidebar: friends list with live presence and unread badges, request inbox,
+ * groups, call history and user search. Exports mount(container) / unmount().
  */
 
 let root = null;
 let friendsListEl = null;
+let groupsListEl = null;
 let incomingEl = null;
 let outgoingEl = null;
 let callsListEl = null;
 let searchResultsEl = null;
 let searchInput = null;
 let requestsBadge = null;
+let groupDialog = null;
+let groupNameInput = null;
+let groupMembersEl = null;
 let searchTimer = null;
 let cleanups = [];
 
@@ -35,7 +39,11 @@ function unreadFor(friendId) {
 }
 
 function selectFriend(friend) {
-  store.set('activeFriend', friend);
+  store.set('activeChat', { mode: 'direct', friend });
+}
+
+function selectGroup(conversation) {
+  store.set('activeChat', { mode: 'group', conversation });
 }
 
 /* ---------------- Friends ---------------- */
@@ -43,7 +51,7 @@ function selectFriend(friend) {
 function renderFriends() {
   if (!friendsListEl) return;
   const friends = store.get('friends') ?? [];
-  const activeFriend = store.get('activeFriend');
+  const activeChat = store.get('activeChat');
   clear(friendsListEl);
 
   if (friends.length === 0) {
@@ -61,7 +69,7 @@ function renderFriends() {
 
   for (const friend of friends) {
     const unread = unreadFor(friend.id);
-    const isActive = activeFriend?.id === friend.id;
+    const isActive = activeChat?.mode === 'direct' && activeChat.friend.id === friend.id;
 
     friendsListEl.append(
       el(
@@ -135,6 +143,102 @@ async function blockFriend(friend) {
     await api.post(`/users/${friend.id}/block`);
     toast(`Blocked ${friend.name}`, { type: 'success' });
     await loadAll();
+  } catch (error) {
+    toast(error.message, { type: 'error' });
+  }
+}
+
+/* ---------------- Groups ---------------- */
+
+function renderGroups() {
+  if (!groupsListEl) return;
+  const groups = (store.get('conversations') ?? []).filter((c) => c.type === 'group');
+  const activeChat = store.get('activeChat');
+  clear(groupsListEl);
+
+  if (groups.length === 0) {
+    groupsListEl.append(
+      el('li', { class: 'empty-state empty-state--sm' }, 'No groups yet - create one!')
+    );
+    return;
+  }
+
+  for (const group of groups) {
+    const isActive = activeChat?.mode === 'group' && activeChat.conversation.id === group.id;
+    groupsListEl.append(
+      el(
+        'li',
+        { class: `friend-item${isActive ? ' friend-item--active' : ''}` },
+        el(
+          'button',
+          {
+            class: 'friend-item__open',
+            type: 'button',
+            'aria-current': isActive ? 'true' : 'false',
+            onClick: () => selectGroup(group),
+          },
+          avatarNode({ name: group.name }),
+          el(
+            'span',
+            { class: 'friend-item__info' },
+            el('span', { class: 'friend-item__name' }, group.name),
+            el('span', { class: 'friend-item__status' }, `${group.participants.length} members`)
+          ),
+          group.unreadCount > 0
+            ? el(
+                'span',
+                { class: 'badge' },
+                group.unreadCount > 99 ? '99+' : String(group.unreadCount)
+              )
+            : null
+        )
+      )
+    );
+  }
+}
+
+function openGroupDialog() {
+  clear(groupMembersEl);
+  const friends = store.get('friends') ?? [];
+
+  if (friends.length === 0) {
+    groupMembersEl.append(el('p', { class: 'field__hint' }, 'Add some friends first.'));
+  }
+  for (const friend of friends) {
+    groupMembersEl.append(
+      el(
+        'label',
+        { class: 'group-members__item' },
+        el('input', { type: 'checkbox', value: friend.id }),
+        friend.name
+      )
+    );
+  }
+
+  groupNameInput.value = '';
+  groupDialog.showModal();
+  groupNameInput.focus();
+}
+
+async function createGroup(event) {
+  event.preventDefault();
+
+  const name = groupNameInput.value.trim();
+  const participantIds = [...groupMembersEl.querySelectorAll('input:checked')].map(
+    (input) => input.value
+  );
+
+  if (name.length < 2) return toast('Give the group a name (2+ characters)', { type: 'error' });
+  if (participantIds.length === 0) return toast('Pick at least one friend', { type: 'error' });
+
+  try {
+    const { conversation } = await api.post('/conversations/group', { name, participantIds });
+    groupDialog.close();
+
+    const { conversations } = await api.get('/conversations');
+    store.set('conversations', conversations);
+    store.set('activeChat', { mode: 'group', conversation });
+    toast(`Group "${name}" created`, { type: 'success' });
   } catch (error) {
     toast(error.message, { type: 'error' });
   }
@@ -239,6 +343,56 @@ async function cancelRequest(requestId) {
   }
 }
 
+/* ---------------- Call history ---------------- */
+
+function renderCalls(calls) {
+  clear(callsListEl);
+
+  if (calls.length === 0) {
+    callsListEl.append(el('li', { class: 'empty-state empty-state--sm' }, 'No calls yet.'));
+    return;
+  }
+
+  const me = store.get('user');
+  for (const call of calls) {
+    const outgoing = call.caller?.id === me?.id;
+    const other = outgoing ? call.participants.find((p) => p.id !== me?.id) : call.caller;
+
+    let result = 'Cancelled';
+    if (call.status === 'missed') result = 'Missed';
+    else if (call.status === 'declined') result = 'Declined';
+    else if (call.status === 'completed') result = formatDuration(call.duration);
+
+    callsListEl.append(
+      el(
+        'li',
+        { class: `friend-item${call.status === 'missed' ? ' call-item--missed' : ''}` },
+        avatarNode(other ?? { name: 'Unknown' }),
+        el(
+          'div',
+          { class: 'friend-item__info' },
+          el('span', { class: 'friend-item__name' }, other?.name ?? 'Unknown'),
+          el(
+            'span',
+            { class: 'friend-item__status' },
+            `${outgoing ? '↗ Outgoing' : '↙ Incoming'} · ${relativeTime(call.startedAt)}`
+          )
+        ),
+        el('span', { class: 'call-item__result' }, result)
+      )
+    );
+  }
+}
+
+async function loadCalls() {
+  try {
+    const { calls } = await api.get('/calls');
+    renderCalls(calls);
+  } catch (error) {
+    toast(error.message, { type: 'error' });
+  }
+}
+
 /* ---------------- Search ---------------- */
 
 const relationActions = {
@@ -316,56 +470,6 @@ async function runSearch() {
   }
 }
 
-/* ---------------- Call history ---------------- */
-
-function renderCalls(calls) {
-  clear(callsListEl);
-
-  if (calls.length === 0) {
-    callsListEl.append(el('li', { class: 'empty-state empty-state--sm' }, 'No calls yet.'));
-    return;
-  }
-
-  const me = store.get('user');
-  for (const call of calls) {
-    const outgoing = call.caller?.id === me?.id;
-    const other = outgoing ? call.participants.find((p) => p.id !== me?.id) : call.caller;
-
-    let result = 'Cancelled';
-    if (call.status === 'missed') result = 'Missed';
-    else if (call.status === 'declined') result = 'Declined';
-    else if (call.status === 'completed') result = formatDuration(call.duration);
-
-    callsListEl.append(
-      el(
-        'li',
-        { class: `friend-item${call.status === 'missed' ? ' call-item--missed' : ''}` },
-        avatarNode(other ?? { name: 'Unknown' }),
-        el(
-          'div',
-          { class: 'friend-item__info' },
-          el('span', { class: 'friend-item__name' }, other?.name ?? 'Unknown'),
-          el(
-            'span',
-            { class: 'friend-item__status' },
-            `${outgoing ? '↗ Outgoing' : '↙ Incoming'} · ${relativeTime(call.startedAt)}`
-          )
-        ),
-        el('span', { class: 'call-item__result' }, result)
-      )
-    );
-  }
-}
-
-async function loadCalls() {
-  try {
-    const { calls } = await api.get('/calls');
-    renderCalls(calls);
-  } catch (error) {
-    toast(error.message, { type: 'error' });
-  }
-}
-
 /* ---------------- Wiring ---------------- */
 
 async function loadAll() {
@@ -415,52 +519,71 @@ function build() {
 
   searchResultsEl = el('ul', { class: 'friend-list search-results', hidden: true });
 
-  const friendsTab = el(
-    'button',
-    {
-      type: 'button',
-      class: 'sidebar__tab',
-      dataset: { tab: 'friends' },
-      role: 'tab',
-      'aria-selected': 'true',
-      onClick: () => switchTab('friends'),
-    },
-    'Friends'
-  );
+  const tab = (id, label, extra = null) =>
+    el(
+      'button',
+      {
+        type: 'button',
+        class: 'sidebar__tab',
+        dataset: { tab: id },
+        role: 'tab',
+        'aria-selected': String(id === 'friends'),
+        onClick: () => switchTab(id),
+      },
+      label,
+      extra
+    );
 
   requestsBadge = el('span', { class: 'badge', hidden: true });
 
-  const requestsTab = el(
-    'button',
-    {
-      type: 'button',
-      class: 'sidebar__tab',
-      dataset: { tab: 'requests' },
-      role: 'tab',
-      'aria-selected': 'false',
-      onClick: () => switchTab('requests'),
-    },
-    'Requests',
-    requestsBadge
-  );
-
-  const callsTab = el(
-    'button',
-    {
-      type: 'button',
-      class: 'sidebar__tab',
-      dataset: { tab: 'calls' },
-      role: 'tab',
-      'aria-selected': 'false',
-      onClick: () => switchTab('calls'),
-    },
-    'Calls'
-  );
-
   friendsListEl = el('ul', { class: 'friend-list', 'aria-label': 'Friends' });
+  groupsListEl = el('ul', { class: 'friend-list', 'aria-label': 'Groups' });
   incomingEl = el('ul', { class: 'friend-list', 'aria-label': 'Incoming requests' });
   outgoingEl = el('ul', { class: 'friend-list', 'aria-label': 'Sent requests' });
   callsListEl = el('ul', { class: 'friend-list', 'aria-label': 'Call history' });
+
+  // ---- New group dialog ----
+  groupNameInput = el('input', {
+    class: 'input',
+    id: 'group-name',
+    type: 'text',
+    maxlength: '60',
+    placeholder: 'e.g. Study buddies',
+  });
+  groupMembersEl = el('div', { class: 'group-members' });
+
+  groupDialog = el(
+    'dialog',
+    { class: 'group-dialog card', 'aria-labelledby': 'group-dialog-title' },
+    el(
+      'form',
+      { id: 'group-form' },
+      el('h2', { id: 'group-dialog-title' }, 'New group'),
+      el(
+        'div',
+        { class: 'field' },
+        el('label', { for: 'group-name' }, 'Group name'),
+        groupNameInput
+      ),
+      el(
+        'fieldset',
+        { class: 'field group-members-field' },
+        el('legend', { class: 'field__hint' }, 'Add friends'),
+        groupMembersEl
+      ),
+      el(
+        'div',
+        { class: 'group-dialog__actions' },
+        el(
+          'button',
+          { class: 'btn btn--ghost', type: 'button', onClick: () => groupDialog.close() },
+          'Cancel'
+        ),
+        el('button', { class: 'btn', type: 'submit' }, 'Create group')
+      )
+    )
+  );
+  groupDialog.querySelector('form').addEventListener('submit', createGroup);
 
   root.append(
     el(
@@ -470,11 +593,32 @@ function build() {
       searchInput,
       searchResultsEl
     ),
-    el('div', { class: 'sidebar__tabs', role: 'tablist' }, friendsTab, requestsTab, callsTab),
+    el(
+      'div',
+      { class: 'sidebar__tabs', role: 'tablist' },
+      tab('friends', 'Friends'),
+      tab('requests', 'Requests', requestsBadge),
+      tab('calls', 'Calls')
+    ),
     el(
       'div',
       { class: 'sidebar__body' },
-      el('div', { id: 'friends-panel' }, friendsListEl),
+      el(
+        'div',
+        { id: 'friends-panel' },
+        friendsListEl,
+        el(
+          'div',
+          { class: 'sidebar__section-title-row' },
+          el('h3', { class: 'sidebar__section-title' }, 'Groups'),
+          el(
+            'button',
+            { class: 'sidebar__new-group', type: 'button', onClick: openGroupDialog },
+            '+ New'
+          )
+        ),
+        groupsListEl
+      ),
       el(
         'div',
         { id: 'requests-panel', hidden: true },
@@ -484,7 +628,8 @@ function build() {
         outgoingEl
       ),
       el('div', { id: 'calls-panel', hidden: true }, callsListEl)
-    )
+    ),
+    groupDialog
   );
 }
 
@@ -501,8 +646,14 @@ export function mount(container) {
 
   const unsubFriends = store.subscribe('friends', renderFriends);
   const unsubRequests = store.subscribe('requests', renderRequests);
-  const unsubConversations = store.subscribe('conversations', renderFriends);
-  const unsubActive = store.subscribe('activeFriend', renderFriends);
+  const unsubConversations = store.subscribe('conversations', () => {
+    renderFriends();
+    renderGroups();
+  });
+  const unsubActive = store.subscribe('activeChat', () => {
+    renderFriends();
+    renderGroups();
+  });
 
   cleanups = [
     () => socket?.off('friend:update', onFriendUpdate),
@@ -514,6 +665,7 @@ export function mount(container) {
   ];
 
   loadAll().catch((error) => toast(error.message, { type: 'error' }));
+  renderGroups();
 }
 
 export function unmount() {

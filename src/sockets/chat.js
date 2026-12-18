@@ -24,6 +24,40 @@ const othersOf = (conversation, meId) =>
   conversation.participants.map(String).filter((id) => id !== meId);
 
 export const MAX_MESSAGE_LENGTH = 2000;
+const MAX_ATTACHMENTS = 3;
+
+const ALLOWED_ATTACHMENT_TYPE = /^(image\/(png|jpe?g|webp|gif)|application\/pdf|text\/plain)$/;
+
+/** Only well-formed attachments uploaded through /api/uploads are stored. */
+function cleanAttachments(input) {
+  if (!Array.isArray(input)) return [];
+  return input
+    .slice(0, MAX_ATTACHMENTS)
+    .map((a) => ({
+      url: String(a?.url ?? ''),
+      type: String(a?.type ?? ''),
+      name: String(a?.name ?? '').slice(0, 120),
+      size: Number(a?.size) || 0,
+    }))
+    .filter(
+      (a) =>
+        /^https:\/\//.test(a.url) &&
+        ALLOWED_ATTACHMENT_TYPE.test(a.type) &&
+        a.size <= 10 * 1024 * 1024
+    );
+}
+
+async function loadOwnMessage(socket, messageId) {
+  if (!mongoose.isValidObjectId(messageId)) throw new Error('Invalid message');
+  const message = await Message.findById(messageId);
+  if (!message) throw new Error('Message not found');
+  if (String(message.sender) !== socket.user.id) {
+    throw new Error('You can only change your own messages');
+  }
+  if (message.deletedAt) throw new Error('Message was deleted');
+  const conversation = await requireMember(socket, String(message.conversationId));
+  return { message, conversation };
+}
 
 export function initChat(io, socket) {
   const meId = socket.user.id;
@@ -44,24 +78,39 @@ export function initChat(io, socket) {
   socket.on('message:send', async (payload, ack = () => {}) => {
     try {
       if (!allowed()) throw new Error('You are sending messages too fast');
+
       const text = String(payload?.text ?? '').trim();
-      if (!text) throw new Error('Message cannot be empty');
       if (text.length > MAX_MESSAGE_LENGTH) {
         throw new Error(`Message cannot exceed ${MAX_MESSAGE_LENGTH} characters`);
       }
+      const attachments = cleanAttachments(payload?.attachments);
+      if (!text && attachments.length === 0) throw new Error('Message cannot be empty');
 
       const conversation = await requireMember(socket, payload?.conversationId);
+
+      // Replies may only reference a message from the same conversation.
+      let replyTo = null;
+      if (payload?.replyTo && mongoose.isValidObjectId(payload.replyTo)) {
+        const original = await Message.exists({
+          _id: payload.replyTo,
+          conversationId: conversation._id,
+        });
+        if (original) replyTo = payload.replyTo;
+      }
+
       const message = await Message.create({
         conversationId: conversation._id,
         sender: meId,
         text,
+        attachments,
+        replyTo,
       });
 
       conversation.lastMessage = {
-        text: text.slice(0, 120),
+        text: text.slice(0, 120) || (attachments.length > 0 ? 'Attachment' : ''),
         sender: meId,
         createdAt: message.createdAt,
-        hasAttachments: false,
+        hasAttachments: attachments.length > 0,
       };
       await conversation.save();
 
@@ -72,8 +121,9 @@ export function initChat(io, socket) {
         await message.save();
       }
 
+      const populated = await message.populate('replyTo', 'text sender');
       const serialized = serializeMessage({
-        ...message.toObject(),
+        ...populated.toObject(),
         sender: { _id: meId, name: socket.user.name, avatarUrl: socket.user.avatarUrl },
       });
 
@@ -86,6 +136,58 @@ export function initChat(io, socket) {
       }
 
       ack({ ok: true, message: serialized });
+    } catch (err) {
+      ack({ ok: false, error: err.message });
+    }
+  });
+
+  socket.on('message:edit', async ({ messageId, text } = {}, ack = () => {}) => {
+    try {
+      if (!allowed()) throw new Error('Slow down a little');
+      const clean = String(text ?? '').trim();
+      if (!clean || clean.length > MAX_MESSAGE_LENGTH) {
+        throw new Error(`Message must be 1-${MAX_MESSAGE_LENGTH} characters`);
+      }
+
+      const { message, conversation } = await loadOwnMessage(socket, messageId);
+      message.text = clean;
+      message.editedAt = new Date();
+      await message.save();
+
+      conversation.lastMessage.text = clean.slice(0, 120);
+      await conversation.save();
+
+      for (const other of othersOf(conversation, meId)) {
+        io.to(`user:${other}`).emit('message:edited', {
+          messageId: message._id.toString(),
+          conversationId: conversation._id.toString(),
+          text: message.text,
+          editedAt: message.editedAt,
+        });
+      }
+      ack({ ok: true });
+    } catch (err) {
+      ack({ ok: false, error: err.message });
+    }
+  });
+
+  socket.on('message:delete', async ({ messageId } = {}, ack = () => {}) => {
+    try {
+      if (!allowed()) throw new Error('Slow down a little');
+
+      const { message, conversation } = await loadOwnMessage(socket, messageId);
+      message.text = '';
+      message.attachments = [];
+      message.deletedAt = new Date();
+      await message.save();
+
+      for (const other of othersOf(conversation, meId)) {
+        io.to(`user:${other}`).emit('message:deleted', {
+          messageId: message._id.toString(),
+          conversationId: conversation._id.toString(),
+        });
+      }
+      ack({ ok: true });
     } catch (err) {
       ack({ ok: false, error: err.message });
     }

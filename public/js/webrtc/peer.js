@@ -61,6 +61,13 @@ export class PeerConnection {
     if (sender) await sender.replaceTrack(track);
   }
 
+  /** Swap the outgoing video track (screen share) even if none existed yet. */
+  async setVideoTrack(track, stream) {
+    const sender = this.senders.get('video');
+    if (sender) await sender.replaceTrack(track);
+    else this.addTrack(track, stream);
+  }
+
   /** Handle an incoming SDP offer/answer ({ type, sdp }). */
   async handleDescription({ type, sdp }) {
     const readyForOffer =

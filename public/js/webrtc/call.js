@@ -19,6 +19,9 @@ const state = {
   startedAt: null,
   timer: null,
   pendingSignals: [],
+  cameraTrack: null,
+  screenStream: null,
+  captions: null, // SpeechRecognition instance
 };
 
 const socket = () => getSocket();
@@ -84,8 +87,11 @@ function cleanup() {
   clearInterval(state.timer);
   state.timer = null;
   state.startedAt = null;
+  stopScreenShare({ silent: true });
+  stopCaptions();
   stopStream(state.localStream);
   state.localStream = null;
+  state.cameraTrack = null;
   state.peer?.close();
   state.peer = null;
   state.pendingSignals = [];
@@ -287,6 +293,147 @@ function toggleCamera() {
   });
 }
 
+/* ---------------- Screen sharing ---------------- */
+
+async function toggleScreenShare() {
+  if (!state.call || !state.peer) return;
+  if (state.screenStream) {
+    stopScreenShare();
+    return;
+  }
+
+  try {
+    const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+    const screenTrack = screenStream.getVideoTracks()[0];
+
+    state.cameraTrack = state.localStream?.getVideoTracks()[0] ?? null;
+    state.screenStream = screenStream;
+
+    await state.peer.setVideoTrack(screenTrack, screenStream);
+    callView.setLocalStream(screenStream);
+    callView.setScreenSharing(true);
+    socket()?.emit('call:toggle-media', {
+      callId: state.call.id,
+      kind: 'screen',
+      enabled: true,
+    });
+
+    // The browser's own "Stop sharing" button ends the track.
+    screenTrack.addEventListener('ended', () => stopScreenShare());
+  } catch (error) {
+    if (error?.name !== 'NotAllowedError') {
+      toast('Could not share your screen', { type: 'error' });
+    }
+  }
+}
+
+async function stopScreenShare({ silent = false } = {}) {
+  if (!state.screenStream) return;
+
+  for (const track of state.screenStream.getTracks()) track.stop();
+  state.screenStream = null;
+
+  if (state.cameraTrack && state.peer) {
+    await state.peer.setVideoTrack(state.cameraTrack, state.localStream).catch(() => {});
+    if (state.localStream) callView.setLocalStream(state.localStream);
+  }
+
+  callView.setScreenSharing(false);
+  if (!silent && state.call) {
+    socket()?.emit('call:toggle-media', {
+      callId: state.call.id,
+      kind: 'screen',
+      enabled: false,
+    });
+  }
+}
+
+/* ---------------- In-call chat & reactions ---------------- */
+
+function sendCallChat(text) {
+  if (!state.call) return;
+  socket()?.emit('call:chat', { callId: state.call.id, text });
+  callView.appendCallChat({
+    from: { id: state.call.friend.id, name: 'You' },
+    text,
+    mine: true,
+  });
+}
+
+function sendReaction(emoji) {
+  if (!state.call) return;
+  socket()?.emit('call:reaction', { callId: state.call.id, emoji });
+  callView.showReaction({ emoji, mine: true });
+}
+
+function onCallChat({ callId, text, from }) {
+  if (!state.call || state.call.id !== callId) return;
+  callView.appendCallChat({ from, text, mine: false });
+}
+
+function onCallReaction({ callId, emoji }) {
+  if (!state.call || state.call.id !== callId) return;
+  callView.showReaction({ emoji, mine: false });
+}
+
+/* ---------------- Live captions (Web Speech API, where supported) ---------------- */
+
+function toggleCaptions() {
+  if (state.captions) {
+    stopCaptions();
+    return;
+  }
+
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    toast('Live captions are not supported in this browser', { type: 'error' });
+    return;
+  }
+
+  const recognition = new SpeechRecognition();
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.lang = navigator.language || 'en-US';
+
+  recognition.onresult = (event) => {
+    let text = '';
+    for (let i = event.resultIndex; i < event.results.length; i += 1) {
+      text += event.results[i][0].transcript;
+    }
+    callView.setCaption(text.trim());
+  };
+  recognition.onerror = () => stopCaptions();
+  recognition.onend = () => {
+    // Chrome stops after silence - restart while captions are on.
+    if (state.captions === recognition) {
+      try {
+        recognition.start();
+      } catch {
+        /* ignore */
+      }
+    }
+  };
+
+  try {
+    recognition.start();
+    state.captions = recognition;
+    callView.setCaptionsEnabled(true);
+  } catch {
+    toast('Could not start captions', { type: 'error' });
+  }
+}
+
+function stopCaptions() {
+  const recognition = state.captions;
+  state.captions = null;
+  try {
+    recognition?.stop();
+  } catch {
+    /* ignore */
+  }
+  callView.setCaptionsEnabled(false);
+}
+
 async function switchDevice(kind, deviceId) {
   if (!state.localStream || !state.call || !deviceId) return;
 
@@ -327,6 +474,10 @@ export function initCallController() {
     onEnd: endCall,
     onToggleMic: toggleMic,
     onToggleCam: toggleCamera,
+    onToggleScreen: toggleScreenShare,
+    onSendChat: sendCallChat,
+    onReaction: sendReaction,
+    onToggleCaptions: toggleCaptions,
     onSwitchDevice: switchDevice,
     onAccept: acceptIncoming,
     onDecline: declineIncoming,
@@ -343,6 +494,8 @@ export function initCallController() {
   s.on('call:decline', onDecline);
   s.on('call:cancel', onCancel);
   s.on('call:busy', onBusy);
+  s.on('call:chat', onCallChat);
+  s.on('call:reaction', onCallReaction);
 
   // Never leak camera/mic when the tab closes mid-call.
   window.addEventListener('beforeunload', () => {

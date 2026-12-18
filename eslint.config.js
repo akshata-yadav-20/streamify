@@ -28,4 +28,13 @@ export default [
       globals: { ...globals.browser },
     },
   },
+  {
+    // The service worker runs in the ServiceWorkerGlobalScope.
+    files: ['public/sw.js'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'script',
+      globals: { ...globals.serviceworker },
+    },
+  },
 ];

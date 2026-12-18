@@ -126,6 +126,20 @@ socketA.emit('call:ice-candidate', {
 });
 console.log('ICE relayed:', (await candidateReceived) ? 'yes (expected)' : 'NO (unexpected)');
 
+// In-call chat + reaction relay.
+const chatRelay = once(socketB, 'call:chat');
+socketA.emit('call:chat', { callId, text: 'hey in call' });
+const chatMessage = await chatRelay;
+console.log(
+  'in-call chat:',
+  chatMessage?.text === 'hey in call' ? 'relayed (expected)' : 'NO (unexpected)'
+);
+
+const reactionRelay = once(socketB, 'call:reaction');
+socketA.emit('call:reaction', { callId, emoji: '🎉' });
+const reaction = await reactionRelay;
+console.log('reaction:', reaction?.emoji === '🎉' ? 'relayed (expected)' : 'NO (unexpected)');
+
 // 7. Outsider cannot inject signaling into someone else's call.
 const outsider = once(socketB, 'call:offer', 1500);
 socketC.emit('call:offer', { callId, sdp: { type: 'offer', sdp: 'v=0 evil' } });

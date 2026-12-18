@@ -149,6 +149,102 @@ console.log(
   emptyAck.ok ? 'ALLOWED (BAD!)' : `rejected: ${emptyAck.error} (expected)`
 );
 
+// 7. Edit / delete own message.
+const sent = await new Promise((resolve) =>
+  socketA.emit('message:send', { conversationId: conversation.id, text: 'to edit' }, resolve)
+);
+const editedEvent = once(socketB, 'message:edited');
+const editAck = await new Promise((resolve) =>
+  socketA.emit('message:edit', { messageId: sent.message.id, text: 'edited text' }, resolve)
+);
+const edited = await editedEvent;
+console.log('edit:', editAck.ok && edited?.text === 'edited text' ? 'ok (expected)' : 'FAILED');
+
+const deleteEvent = once(socketB, 'message:deleted');
+const deleteAck = await new Promise((resolve) =>
+  socketA.emit('message:delete', { messageId: sent.message.id }, resolve)
+);
+const deleted = await deleteEvent;
+console.log(
+  'delete:',
+  deleteAck.ok && deleted?.messageId === sent.message.id ? 'ok (expected)' : 'FAILED'
+);
+
+const forbidden = await new Promise((resolve) =>
+  socketB.emit('message:edit', { messageId: received.id, text: 'hack' }, resolve)
+);
+console.log(
+  'edit someone else:',
+  forbidden.ok ? 'ALLOWED (BAD!)' : `rejected: ${forbidden.error} (expected)`
+);
+
+// 8. Attachments: valid descriptor accepted, invalid filtered out.
+const attachAck = await new Promise((resolve) =>
+  socketA.emit(
+    'message:send',
+    {
+      conversationId: conversation.id,
+      text: '',
+      attachments: [
+        {
+          url: 'https://res.cloudinary.com/demo/x.png',
+          type: 'image/png',
+          name: 'x.png',
+          size: 100,
+        },
+      ],
+    },
+    resolve
+  )
+);
+console.log(
+  'attachment message:',
+  attachAck.ok && attachAck.message.attachments.length === 1 ? 'ok (expected)' : 'FAILED'
+);
+const badAttach = await new Promise((resolve) =>
+  socketA.emit(
+    'message:send',
+    {
+      conversationId: conversation.id,
+      text: '',
+      attachments: [
+        { url: 'http://evil.example/x.exe', type: 'application/x-msdownload', size: 1 },
+      ],
+    },
+    resolve
+  )
+);
+console.log(
+  'invalid attachment:',
+  badAttach.ok ? 'ALLOWED (BAD!)' : `rejected: ${badAttach.error} (expected)`
+);
+
+// 9. Group conversation.
+const group = (
+  await request('/conversations/group', {
+    method: 'POST',
+    cookie: a.cookie,
+    body: { name: 'Study group', participantIds: [b.id] },
+  })
+).data.conversation;
+console.log(
+  'group created:',
+  group.type === 'group' && group.name === 'Study group' ? 'ok (expected)' : 'FAILED'
+);
+
+const groupMsg = await new Promise((resolve) =>
+  socketB.emit('message:send', { conversationId: group.id, text: 'hi group' }, resolve)
+);
+console.log('group message:', groupMsg.ok ? 'ok (expected)' : `FAILED ${groupMsg.error}`);
+
+const groupIntruder = await new Promise((resolve) =>
+  socketC.emit('message:send', { conversationId: group.id, text: 'nope' }, resolve)
+);
+console.log('group non-member:', groupIntruder.ok ? 'ALLOWED (BAD!)' : 'rejected (expected)');
+
+await request(`/conversations/${group.id}/participants/me`, { method: 'DELETE', cookie: a.cookie });
+console.log('leave group: ok');
+
 socketA.close();
 socketB.close();
 socketC.close();

@@ -29,7 +29,13 @@ export function createApp() {
   );
   app.use(compression());
   app.use(morgan(isProduction ? 'combined' : 'dev', { skip: () => isTest }));
-  app.use(express.json({ limit: '1mb' }));
+
+  // Uploads may carry up to 10 MB files (base64) - everything else stays small.
+  const jsonSmall = express.json({ limit: '1mb' });
+  const jsonLarge = express.json({ limit: '14mb' });
+  app.use((req, res, next) =>
+    (req.path === '/api/uploads' ? jsonLarge : jsonSmall)(req, res, next)
+  );
   app.use(express.urlencoded({ extended: false }));
   app.use(cookieParser());
   app.use(mongoSanitizeMiddleware);

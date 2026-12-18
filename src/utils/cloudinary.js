@@ -7,20 +7,18 @@ export function cloudinaryConfigured() {
 }
 
 /**
- * Upload a base64 data-URL image to Cloudinary with a signed upload.
+ * Upload a base64 data-URL file to Cloudinary with a signed upload.
  * Uses the REST API directly (fetch + crypto) instead of pulling in the SDK.
  * Signature = sha1(sorted params + api_secret), per Cloudinary docs.
  *
- * @param {string} dataUrl - `data:image/…;base64,…`
+ * @param {string} dataUrl - `data:<mime>;base64,…`
  * @param {string} folder
- * @returns {Promise<string>} the https URL of the uploaded image
+ * @param {'image'|'auto'} resourceType
+ * @returns {Promise<string>} the https URL of the uploaded file
  */
-export async function uploadImage(dataUrl, folder = 'streamify/avatars') {
+export async function uploadImage(dataUrl, folder = 'streamify/avatars', resourceType = 'image') {
   if (!cloudinaryConfigured()) {
-    throw httpError(
-      503,
-      'Avatar uploads are not configured on this server (missing Cloudinary keys)'
-    );
+    throw httpError(503, 'Uploads are not configured on this server (missing Cloudinary keys)');
   }
 
   const timestamp = Math.floor(Date.now() / 1000);
@@ -38,7 +36,7 @@ export async function uploadImage(dataUrl, folder = 'streamify/avatars') {
   let response;
   try {
     response = await fetch(
-      `https://api.cloudinary.com/v1_1/${env.cloudinary.cloudName}/image/upload`,
+      `https://api.cloudinary.com/v1_1/${env.cloudinary.cloudName}/${resourceType}/upload`,
       { method: 'POST', body }
     );
   } catch {
@@ -47,7 +45,7 @@ export async function uploadImage(dataUrl, folder = 'streamify/avatars') {
 
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload?.secure_url) {
-    throw httpError(502, 'Image upload failed');
+    throw httpError(502, 'Upload failed');
   }
   return payload.secure_url;
 }

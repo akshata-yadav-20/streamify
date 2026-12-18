@@ -148,4 +148,25 @@ export function initCall(io, socket) {
       relayToOther(io, socket, callId, event, rest);
     });
   }
+
+  // In-call chat (ephemeral) and emoji reactions.
+  socket.on('call:chat', ({ callId, text } = {}) => {
+    const clean = String(text ?? '')
+      .trim()
+      .slice(0, 500);
+    if (!clean) return;
+    relayToOther(io, socket, callId, 'call:chat', {
+      text: clean,
+      from: { id: meId, name: socket.user.name },
+    });
+  });
+
+  socket.on('call:reaction', ({ callId, emoji } = {}) => {
+    const clean = String(emoji ?? '').slice(0, 8);
+    if (!clean) return;
+    relayToOther(io, socket, callId, 'call:reaction', {
+      emoji: clean,
+      from: { id: meId, name: socket.user.name },
+    });
+  });
 }
