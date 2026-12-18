@@ -8,6 +8,14 @@ const messageSchema = new mongoose.Schema(
       required: true,
     },
     sender: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    type: { type: String, enum: ['text', 'call'], default: 'text' },
+    /** Metadata for call-record entries (type: 'call'). */
+    call: {
+      status: { type: String, enum: ['completed', 'missed', 'declined', 'cancelled'] },
+      duration: { type: Number, default: 0 },
+      callType: { type: String, enum: ['video', 'audio'], default: 'video' },
+      callerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    },
     text: { type: String, default: '', maxlength: 2000 },
     attachments: [
       {

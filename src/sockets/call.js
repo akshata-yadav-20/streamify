@@ -1,6 +1,10 @@
 import crypto from 'node:crypto';
 import { CallLog } from '../models/CallLog.js';
 import { FriendRequest } from '../models/FriendRequest.js';
+import { Conversation } from '../models/Conversation.js';
+import { Message } from '../models/Message.js';
+import { serializeMessage } from '../controllers/chatController.js';
+import { getIO } from './io.js';
 
 /**
  * 1:1 call signaling over Socket.io (WebRTC SDP/ICE relay).
@@ -53,6 +57,70 @@ function finishCall(call, status) {
     endedAt,
     duration,
   }).catch((err) => console.error('[call] failed to save call log', err));
+
+  recordCallInChat(call, status, duration).catch((err) =>
+    console.error('[call] failed to write call record to chat', err)
+  );
+}
+
+/**
+ * Append a call record entry to the direct conversation so the chat keeps
+ * the history too (not only the Calls tab). A conversation is created for
+ * completed calls even if the pair never chatted before.
+ */
+async function recordCallInChat(call, status, duration) {
+  const pairKey = [String(call.callerId), String(call.calleeId)].sort().join(':');
+
+  let conversation = await Conversation.findOne({ pairKey });
+  if (!conversation) {
+    if (status !== 'completed') return;
+    try {
+      conversation = await Conversation.create({
+        type: 'direct',
+        participants: [call.callerId, call.calleeId],
+        pairKey,
+      });
+    } catch (err) {
+      if (err?.code !== 11000) throw err;
+      conversation = await Conversation.findOne({ pairKey });
+    }
+  }
+
+  const label =
+    status === 'completed'
+      ? `${call.type === 'video' ? 'Video' : 'Audio'} call`
+      : status === 'missed'
+        ? 'Missed call'
+        : status === 'declined'
+          ? 'Call declined'
+          : 'Call cancelled';
+
+  // A missed call stays unread for the callee so they notice it.
+  const readBy = status === 'missed' ? [call.callerId] : [call.callerId, call.calleeId];
+
+  const message = await Message.create({
+    conversationId: conversation._id,
+    sender: call.callerId,
+    text: label,
+    type: 'call',
+    call: { status, duration, callType: call.type, callerId: call.callerId },
+    deliveredTo: [call.callerId, call.calleeId],
+    readBy,
+  });
+
+  conversation.lastMessage = {
+    text: label,
+    sender: call.callerId,
+    createdAt: message.createdAt,
+    hasAttachments: false,
+  };
+  await conversation.save();
+
+  const io = getIO();
+  const serialized = serializeMessage(await message.populate('sender', 'name avatarUrl'));
+  for (const participant of conversation.participants) {
+    io?.to(`user:${participant}`).emit('message:new', serialized);
+  }
 }
 
 /** Relay an event to the other participant of a call the socket belongs to. */

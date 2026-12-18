@@ -340,6 +340,28 @@
   font-size: var(--text-xs);
 }
 
+/* Call record inside the chat history */
+.call-log {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-1) 0;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.call-log--missed {
+  color: var(--color-danger);
+}
+
+.call-log__icon {
+  font-size: var(--text-sm);
+}
+
 @keyframes message-in {
   from {
     opacity: 0;

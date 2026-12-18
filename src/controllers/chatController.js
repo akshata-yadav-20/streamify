@@ -15,6 +15,15 @@ export function serializeMessage(message) {
   return {
     id: message._id.toString(),
     conversationId: message.conversationId.toString(),
+    type: message.type ?? 'text',
+    call: message.call?.status
+      ? {
+          status: message.call.status,
+          duration: message.call.duration ?? 0,
+          callType: message.call.callType ?? 'video',
+          callerId: message.call.callerId ? String(message.call.callerId) : null,
+        }
+      : null,
     sender: {
       id: String(sender?._id ?? sender),
       name: sender?.name ?? '',

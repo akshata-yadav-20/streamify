@@ -160,6 +160,18 @@ console.log(
     : 'MISSING'
 );
 
+// The call also appears in the chat history as a call record.
+const convs = await request('/conversations', { cookie: a.cookie });
+const conv = convs.data.conversations.find((c) => c.otherUser?.id === b.id);
+const msgs = conv
+  ? await request(`/conversations/${conv.id}/messages`, { cookie: a.cookie })
+  : null;
+const callMsg = msgs?.data.messages.find((m) => m.type === 'call');
+console.log(
+  'call record in chat:',
+  callMsg ? `${callMsg.call.status}, ${callMsg.call.duration}s (expected)` : 'MISSING'
+);
+
 // 9. After the call, A is free again.
 const afterAck = await new Promise((resolve) =>
   socketC.emit('call:invite', { toUserId: a.id }, resolve)

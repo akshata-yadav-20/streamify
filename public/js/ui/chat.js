@@ -4,7 +4,7 @@ import { getSocket } from '../socket.js';
 import { toast } from './toast.js';
 import { avatarNode } from './avatar.js';
 import { el, clear } from '../utils/dom.js';
-import { clockTime, dayLabel, relativeTime } from '../utils/time.js';
+import { clockTime, dayLabel, relativeTime, formatDuration } from '../utils/time.js';
 import { linkify } from '../utils/sanitize.js';
 import { startCall } from '../webrtc/call.js';
 import { startRoom } from '../webrtc/room.js';
@@ -165,6 +165,7 @@ function daySeparator(date) {
 }
 
 function receiptFor(message) {
+  if (message.type === 'call') return null;
   if (message.sender.id !== meId) return null;
 
   const others = (conversation?.participants ?? []).filter((p) => p.id !== meId).map((p) => p.id);
@@ -202,6 +203,8 @@ function attachmentNode(attachment) {
 }
 
 function messageNode(message) {
+  if (message.type === 'call') return callLogNode(message);
+
   const mine = message.sender.id === meId;
   const deleted = Boolean(message.deletedAt);
 
@@ -300,6 +303,29 @@ function messageNode(message) {
     )
   );
   return wrapper;
+}
+
+/** Centered pill entry for a call within the chat history. */
+function callLogNode(message) {
+  const call = message.call ?? {};
+  const label =
+    call.status === 'completed'
+      ? `${call.callType === 'video' ? 'Video' : 'Audio'} call · ${formatDuration(call.duration)}`
+      : call.status === 'missed'
+        ? 'Missed call'
+        : call.status === 'declined'
+          ? 'Call declined'
+          : 'Call cancelled';
+
+  return el(
+    'div',
+    {
+      class: `call-log${call.status === 'missed' ? ' call-log--missed' : ''}`,
+      dataset: { messageId: message.id },
+    },
+    el('span', { class: 'call-log__icon', 'aria-hidden': 'true' }, '📞'),
+    el('span', {}, `${label} · ${clockTime(message.createdAt)}`)
+  );
 }
 
 function isNearBottom() {

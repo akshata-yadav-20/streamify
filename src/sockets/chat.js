@@ -55,6 +55,7 @@ async function loadOwnMessage(socket, messageId) {
     throw new Error('You can only change your own messages');
   }
   if (message.deletedAt) throw new Error('Message was deleted');
+  if (message.type === 'call') throw new Error('Call records cannot be changed');
   const conversation = await requireMember(socket, String(message.conversationId));
   return { message, conversation };
 }
