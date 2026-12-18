@@ -137,13 +137,12 @@ function toggleCamera() {
 }
 
 export function leaveRoom() {
-  if (!state.roomKey) return;
-  getSocket()?.emit('room:leave', { roomKey: state.roomKey });
+  if (state.roomKey) getSocket()?.emit('room:leave', { roomKey: state.roomKey });
   for (const userId of [...state.peers.keys()]) closePeer(userId);
   stopStream(state.localStream);
   state.localStream = null;
   state.roomKey = null;
-  roomView.hideRoom();
+  roomView.hideRoom(); // always hide, even if we were not fully joined
 }
 
 /* ---------------- Join ---------------- */

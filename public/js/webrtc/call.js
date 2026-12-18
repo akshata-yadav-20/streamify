@@ -262,9 +262,8 @@ function onBusy() {
 }
 
 function endCall() {
-  if (!state.call) return;
-  socket()?.emit('call:end', { callId: state.call.id });
-  cleanup();
+  if (state.call) socket()?.emit('call:end', { callId: state.call.id });
+  cleanup(); // always closes the overlay, even from an inconsistent state
 }
 
 /* ---------------- Media controls ---------------- */
