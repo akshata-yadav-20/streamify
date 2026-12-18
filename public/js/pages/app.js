@@ -77,7 +77,7 @@ async function init() {
   connectSocket();
 
   mountSidebar(document.getElementById('sidebar'));
-  mountChat(document.getElementById('app-main'), { currentUser: user });
+  mountChat(document.getElementById('main'), { currentUser: user });
   mountCallView(document.getElementById('call-root'));
   initCallController();
   mountRoomView(document.getElementById('room-root'));

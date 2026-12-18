@@ -1,9 +1,10 @@
 /*
  * Streamify service worker - static assets only.
- * API responses, sockets and HTML are never cached, so the app data
- * stays fresh; CSS/JS/images are cache-first with network fallback.
+ * Network-first with a cache fallback, so a deployed update is picked up on
+ * the next load while the app still works offline. API responses, sockets
+ * and HTML are never cached.
  */
-const CACHE = 'streamify-static-v1';
+const CACHE = 'streamify-static-v2';
 const STATIC_ASSETS = [
   '/css/themes.css',
   '/css/base.css',
@@ -45,16 +46,14 @@ self.addEventListener('fetch', (event) => {
   if (!/\.(css|js|svg|png|jpe?g|webp|gif|ico|woff2?)$/.test(url.pathname)) return;
 
   event.respondWith(
-    caches.match(request).then(
-      (cached) =>
-        cached ??
-        fetch(request).then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-    )
+    fetch(request)
+      .then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      })
+      .catch(() => caches.match(request))
   );
 });
