@@ -1,0 +1,25 @@
+import js from '@eslint/js';
+import globals from 'globals';
+
+export default [
+  { ignores: ['node_modules/**', 'coverage/**', '.data/**'] },
+  js.configs.recommended,
+  {
+    // Backend, tooling and tests run in Node.
+    files: ['src/**/*.js', 'tests/**/*.js', '*.js'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: { ...globals.node },
+    },
+  },
+  {
+    // Frontend is plain browser JavaScript (ES modules).
+    files: ['public/js/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: { ...globals.browser },
+    },
+  },
+];
