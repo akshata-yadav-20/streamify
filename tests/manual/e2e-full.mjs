@@ -36,6 +36,32 @@ const soft = (promise, ms) =>
     new Promise((r) => setTimeout(() => r(false), ms)),
   ]);
 
+/**
+ * Headless Chrome cannot capture a real screen, so only the OS-level
+ * getDisplayMedia is faked (a canvas stream). Everything the app does with
+ * the returned stream - track swap, UI classes, signaling - runs for real.
+ */
+function fakeDisplayMedia() {
+  navigator.mediaDevices.getDisplayMedia = async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 360;
+    const ctx = canvas.getContext('2d');
+    let t = 0;
+    setInterval(() => {
+      t += 1;
+      ctx.fillStyle = '#101828';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#3b82f6';
+      ctx.fillRect((t * 4) % 520, 120, 120, 80);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '24px sans-serif';
+      ctx.fillText('FAKE SCREEN SHARE', 40, 60);
+    }, 100);
+    return canvas.captureStream(10);
+  };
+}
+
 const browser = await chromium.launch({
   headless: true,
   args: [
@@ -48,6 +74,7 @@ const browser = await chromium.launch({
 
 async function newProfile(tag, credentials) {
   const context = await browser.newContext({ permissions: ['camera', 'microphone'] });
+  await context.addInitScript(fakeDisplayMedia);
   const page = await context.newPage();
 
   page.on('pageerror', (err) => console.log(`  [${tag} pageerror] ${String(err).slice(0, 300)}`));
@@ -196,16 +223,20 @@ async function testCall(a, b) {
   check('peer sees mute state', peerSawMute);
   await a.page.locator('.call__controls button.call-control').first().click();
 
-  // Screen share (needs headless display-capture support).
+  // Screen share (OS capture faked, app logic real).
   await a.page.locator('.call__controls button.call-control').nth(2).click();
-  const sharingLocal = await a.page.evaluate(() =>
-    document.querySelector('.call__local')?.classList.contains('call__local--screen')
+  const sharingLocal = await soft(
+    a.page.waitForFunction(
+      () => document.querySelector('.call__local')?.classList.contains('call__local--screen'),
+      null,
+      { timeout: 8000 }
+    ),
+    9000
   );
-  check('screen share started (A)', Boolean(sharingLocal), sharingLocal ? '' : 'blocked headless?');
-  if (sharingLocal) {
-    check(
-      'remote shows screen mode (B)',
-      await soft(
+  check('screen share started (A)', sharingLocal);
+
+  const remoteScreen = sharingLocal
+    ? await soft(
         b.page.waitForFunction(
           () =>
             document
@@ -216,8 +247,48 @@ async function testCall(a, b) {
         ),
         9000
       )
-    );
-  }
+    : false;
+  check('remote switches to full-screen view (B)', remoteScreen);
+
+  const remoteScreenFrames = remoteScreen
+    ? await soft(
+        b.page.waitForFunction(
+          () => document.querySelector('.call__remote-video')?.videoWidth > 0,
+          null,
+          { timeout: 8000 }
+        ),
+        9000
+      )
+    : false;
+  check('screen frames received (B)', Boolean(remoteScreenFrames));
+
+  // Stop sharing -> camera view restored on both sides.
+  await a.page.locator('.call__controls button.call-control').nth(2).click();
+  check(
+    'stop share restores camera (A)',
+    await soft(
+      a.page.waitForFunction(
+        () => !document.querySelector('.call__local')?.classList.contains('call__local--screen'),
+        null,
+        { timeout: 8000 }
+      ),
+      9000
+    )
+  );
+  check(
+    'stop share restores camera view (B)',
+    await soft(
+      b.page.waitForFunction(
+        () =>
+          !document
+            .querySelector('.call__remote-video')
+            ?.classList.contains('call__remote-video--screen'),
+        null,
+        { timeout: 8000 }
+      ),
+      9000
+    )
+  );
 
   // Hang up -> B's call closes and a record lands in the chat.
   await a.page.locator('.call__controls .call-control--end').click();
