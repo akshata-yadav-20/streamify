@@ -20,6 +20,15 @@ export default [
     },
   },
   {
+    // Jest tests.
+    files: ['tests/unit/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: { ...globals.node, ...globals.jest, fetch: 'readonly' },
+    },
+  },
+  {
     // Frontend is plain browser JavaScript (ES modules).
     files: ['public/js/**/*.js'],
     languageOptions: {

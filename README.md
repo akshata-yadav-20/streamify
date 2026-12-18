@@ -6,7 +6,7 @@ Free video calling and real-time chat in the browser - no installs.
 
 ## Features
 
-MVP (in progress):
+MVP:
 
 - [x] Auth (register / login / logout, JWT httpOnly cookie)
 - [x] Onboarding profile
@@ -15,6 +15,18 @@ MVP (in progress):
 - [x] 1:1 chat with typing indicators, receipts, unread counts, pagination
 - [x] 1:1 video calls with device picker, mute, camera toggle, call history
 - [x] Settings: profile, theme, password change (avatar upload when Cloudinary is configured)
+
+Phase-2 extras:
+
+- [x] Screen sharing during calls
+- [x] In-call chat and emoji reactions
+- [x] Group chats (create, add/remove members, leave)
+- [x] Image and file sharing (Cloudinary)
+- [x] Message reply, edit, delete
+- [x] Browser notifications for new messages and incoming calls
+- [x] Live captions using the Web Speech API (where supported)
+- [x] Installable PWA (manifest and service worker for static assets only)
+- [ ] Group video calls (mesh, max 4 participants) and shareable meeting links with guest join
 
 ## Getting started
 
@@ -98,17 +110,26 @@ Browser ── REST /api/* ──┐
 ```
 
 - Socket events: [docs/SOCKET_EVENTS.md](docs/SOCKET_EVENTS.md)
-- Deployment: docs/DEPLOYMENT.md (added in Phase 7)
+- Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+
+## Testing
+
+- `npm test` - Jest + Supertest + `socket.io-client` against an in-memory MongoDB:
+  auth flows, friends/blocking, messaging, read receipts and socket authorization.
+- `tests/manual/*.mjs` - end-to-end socket smoke scripts (presence, chat, call signaling)
+  run against a live dev server: `node tests/manual/chat-smoke.mjs`.
 
 ## Decisions
 
 Ambiguous requirements are resolved with the simplest sensible option and recorded here.
 
 - **Consistent ESM backend** (`"type": "module"`) as allowed by the spec.
-- **No bundler:** multi-page vanilla frontend with ES modules and hash routing inside the app shell.
+- **No bundler:** multi-page vanilla frontend with ES modules; the app shell is a single page with mounted UI components.
 - **Embedded MongoDB for local dev:** when `MONGODB_URI` is empty, `mongodb-memory-server` runs a real MongoDB with data persisted in `.data/db` - the app works with zero setup while production uses Atlas.
-- **Generated avatar by default:** the avatar is rendered from the user's initials; photo upload (Cloudinary) arrives in Phase 5.
+- **Generated avatar by default:** the avatar is rendered from the user's initials; a photo can be uploaded in settings when Cloudinary is configured.
 - **Registration asks only for email + password;** display name, bio and languages are collected on the onboarding page.
+- **Uploads use Cloudinary's REST API** (fetch + crypto signature) instead of an extra SDK; files are sent as base64 JSON after client-side validation, keeping the dependency list small.
+- **Group calls (mesh) and meeting links with guest join were not implemented.** They require a multi-peer rewrite of the call subsystem and guest authentication; the 1:1 call flow, in-call chat, reactions, screen share and captions are complete instead. Everything else in the phase-2 list is implemented (see "Phase-2 extras" above).
 
 ## License
 

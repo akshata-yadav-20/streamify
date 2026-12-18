@@ -38,15 +38,19 @@ All chat events are addressed to each participant's personal room `user:<id>`.
 The server verifies that the socket user belongs to the conversation before
 relaying anything, and the sender is always the authenticated socket user.
 
-| Event               | Direction       | Payload                            | Notes                                                                      |
-| ------------------- | --------------- | ---------------------------------- | -------------------------------------------------------------------------- |
-| `message:send`      | client → server | `{ conversationId, text }` + ack   | Ack: `{ ok: true, message }` or `{ ok: false, error }`. Text 1-2000 chars. |
-| `message:new`       | server → client | serialized message                 | Sent to every other participant.                                           |
-| `message:delivered` | server → client | `{ conversationId, by: [userId] }` | Recipient was online (or fetched history) - shows the second check mark.   |
-| `message:read`      | client → server | `{ conversationId }` + ack         | Marks all messages in the conversation as read by me.                      |
-| `message:read`      | server → client | `{ conversationId, by: [userId] }` | Read receipt to the sender.                                                |
-| `typing:start`      | client → server | `{ conversationId }`               | Relayed as `typing:start` with `{ conversationId, userId, name }`.         |
-| `typing:stop`       | client → server | `{ conversationId }`               | Same relay shape as above.                                                 |
+| Event               | Direction       | Payload                                         | Notes                                                                      |
+| ------------------- | --------------- | ----------------------------------------------- | -------------------------------------------------------------------------- |
+| `message:send`      | client → server | `{ conversationId, text }` + ack                | Ack: `{ ok: true, message }` or `{ ok: false, error }`. Text 1-2000 chars. |
+| `message:new`       | server → client | serialized message                              | Sent to every other participant.                                           |
+| `message:delivered` | server → client | `{ conversationId, by: [userId] }`              | Recipient was online (or fetched history) - shows the second check mark.   |
+| `message:read`      | client → server | `{ conversationId }` + ack                      | Marks all messages in the conversation as read by me.                      |
+| `message:read`      | server → client | `{ conversationId, by: [userId] }`              | Read receipt to the sender.                                                |
+| `message:edit`      | client → server | `{ messageId, text }` + ack                     | Only the sender can edit.                                                  |
+| `message:edited`    | server → client | `{ messageId, conversationId, text, editedAt }` | Broadcast to other participants.                                           |
+| `message:delete`    | client → server | `{ messageId }` + ack                           | Only the sender can delete (soft delete).                                  |
+| `message:deleted`   | server → client | `{ messageId, conversationId }`                 | Broadcast to other participants.                                           |
+| `typing:start`      | client → server | `{ conversationId }`                            | Relayed as `typing:start` with `{ conversationId, userId, name }`.         |
+| `typing:stop`       | client → server | `{ conversationId }`                            | Same relay shape as above.                                                 |
 
 Message shape:
 
@@ -87,6 +91,8 @@ Media itself never touches the server - it flows peer-to-peer over WebRTC.
 | `call:ice-candidate` | client → server → client | `{ callId, candidate }`                           | Trickled ICE candidate.                                              |
 | `call:toggle-media`  | client → server → client | `{ callId, kind, enabled }`                       | Mic/camera state for the "peer muted" hint.                          |
 | `call:end`           | client → server → client | `{ callId }` / `{ callId, reason }`               | `reason` is `hangup` or `timeout` (30s ring limit).                  |
+| `call:chat`          | client → server → client | `{ callId, text }` → `{ callId, text, from }`     | Ephemeral in-call chat (max 500 chars).                              |
+| `call:reaction`      | client → server → client | `{ callId, emoji }` → `{ callId, emoji, from }`   | Floating emoji reactions.                                            |
 
 Call history is available over REST at `GET /api/calls`.
 
