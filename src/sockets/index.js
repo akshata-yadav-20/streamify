@@ -3,6 +3,7 @@ import { socketAuth } from './auth.js';
 import { initPresence } from './presence.js';
 import { initChat } from './chat.js';
 import { initCall } from './call.js';
+import { initRoomCall } from './roomCall.js';
 
 /**
  * Socket.io bootstrap.
@@ -20,5 +21,6 @@ export function initSockets(io) {
     initPresence(io, socket);
     initChat(io, socket);
     initCall(io, socket);
+    initRoomCall(io, socket);
   });
 }

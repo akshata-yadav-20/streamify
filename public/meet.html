@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Join meeting - Streamify</title>
+    <script src="/js/theme-init.js"></script>
+    <link rel="stylesheet" href="/css/themes.css" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/components.css" />
+    <link rel="stylesheet" href="/css/call.css" />
+    <link rel="stylesheet" href="/css/room.css" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="logo" href="/">
+        <span class="logo__mark" aria-hidden="true">S</span>
+        Streamify
+      </a>
+      <span class="field__hint">Meeting room · up to 4 people</span>
+    </header>
+
+    <main class="meet-main" id="main">
+      <section id="meeting-card" class="meet-card card" hidden>
+        <span id="meeting-avatar" class="avatar avatar--lg" aria-hidden="true">?</span>
+        <h1 id="meeting-title">Join meeting</h1>
+        <p class="field__hint">Room <span class="meet-code" id="room-code"></span></p>
+
+        <form id="join-form">
+          <div class="field" id="guest-name-field">
+            <label for="guest-name">Your name</label>
+            <input
+              class="input"
+              id="guest-name"
+              name="guestName"
+              type="text"
+              minlength="2"
+              maxlength="30"
+              placeholder="How should others see you?"
+            />
+          </div>
+          <button class="btn btn--block" type="submit" id="join-button">Join meeting</button>
+        </form>
+      </section>
+
+      <section id="meeting-error" class="empty-state" hidden>
+        <div class="empty-state__icon" aria-hidden="true">🔗</div>
+        <p id="meeting-error-text">This meeting link is not valid.</p>
+        <a class="btn" href="/">Go to Streamify</a>
+      </section>
+    </main>
+
+    <div id="room-root"></div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script type="module" src="/js/pages/meet.js"></script>
+  </body>
+</html>

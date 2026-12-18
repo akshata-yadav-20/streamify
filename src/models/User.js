@@ -18,6 +18,7 @@ const userSchema = new mongoose.Schema(
     learningLanguage: { type: String, default: '', maxlength: 40 },
     theme: { type: String, enum: ['light', 'dark', 'system'], default: 'system' },
     isOnboarded: { type: Boolean, default: false },
+    isGuest: { type: Boolean, default: false },
     lastSeen: { type: Date, default: Date.now },
     blockedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   },
@@ -32,13 +33,14 @@ userSchema.methods.toPublicJSON = function toPublicJSON() {
   return {
     id: this._id.toString(),
     name: this.name,
-    email: this.email,
+    email: this.isGuest ? '' : this.email,
     avatarUrl: this.avatarUrl,
     bio: this.bio,
     nativeLanguage: this.nativeLanguage,
     learningLanguage: this.learningLanguage,
     theme: this.theme,
     isOnboarded: this.isOnboarded,
+    isGuest: this.isGuest,
     lastSeen: this.lastSeen,
     createdAt: this.createdAt,
   };

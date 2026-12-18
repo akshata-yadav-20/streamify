@@ -2,6 +2,23 @@ import { AUTH_COOKIE, verifyToken } from '../utils/token.js';
 import { User } from '../models/User.js';
 
 /**
+ * Like requireAuth, but never rejects: if a valid session exists it is loaded
+ * into `req.user`, otherwise the request continues anonymously.
+ */
+export async function optionalAuth(req, _res, next) {
+  try {
+    const token = req.cookies?.[AUTH_COOKIE];
+    if (token) {
+      const payload = verifyToken(token);
+      req.user = await User.findById(payload.sub);
+    }
+  } catch {
+    /* Invalid session on an optional route - continue as anonymous. */
+  }
+  next();
+}
+
+/**
  * Require a valid session cookie. Loads the user into `req.user`.
  * The user id always comes from the signed JWT - never from client input.
  */

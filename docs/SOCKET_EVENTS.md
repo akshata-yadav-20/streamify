@@ -99,3 +99,24 @@ Call history is available over REST at `GET /api/calls`.
 WebRTC details on the client: perfect negotiation (caller impolite, callee polite),
 ICE candidates queued until the peer exists, ICE restart on connection failure,
 and every track stopped / peer closed when the call ends or the page unloads.
+
+## Mesh rooms (group calls & meeting links)
+
+Rooms hold up to **4 participants**. A room is keyed by:
+
+- `meeting:<roomCode>` - anyone with the meeting link (guests included)
+- `conversation:<id>` - members of a group conversation
+
+Each pair of participants gets its own WebRTC connection (mesh); the server only
+relays SDP/ICE to a specific member of the same room and always stamps the sender
+id itself (`fromUserId`).
+
+| Event                | Direction                | Payload                                                                   | Notes                                                                     |
+| -------------------- | ------------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `room:join`          | client → server          | `{ roomKey }` + ack                                                       | Ack: `{ ok, roomKey, members }` or `{ ok: false, error }`. Max 4 members. |
+| `room:leave`         | client → server          | `{ roomKey }`                                                             | Also happens automatically on disconnect.                                 |
+| `room:members`       | server → client          | `{ roomKey, members: [{ id, name, avatarUrl }] }`                         | Roster broadcast on every join/leave.                                     |
+| `room:offer`         | client → server → client | `{ roomKey, toUserId, sdp }` → `{ roomKey, fromUserId, sdp }`             | WebRTC offer between two room members.                                    |
+| `room:answer`        | client → server → client | `{ roomKey, toUserId, sdp }` → `{ roomKey, fromUserId, sdp }`             | WebRTC answer.                                                            |
+| `room:ice-candidate` | client → server → client | `{ roomKey, toUserId, candidate }` → `{ roomKey, fromUserId, candidate }` | Trickled ICE.                                                             |
+| `room:media`         | client → server → client | `{ roomKey, kind, enabled }` → `{ roomKey, fromUserId, kind, enabled }`   | Mic/camera state badges.                                                  |

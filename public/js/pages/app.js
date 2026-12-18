@@ -6,6 +6,8 @@ import { mount as mountSidebar, unmount as unmountSidebar } from '../ui/sidebar.
 import { mount as mountChat, unmount as unmountChat } from '../ui/chat.js';
 import { mount as mountCallView, unmount as unmountCallView } from '../ui/callView.js';
 import { initCallController } from '../webrtc/call.js';
+import { mount as mountRoomView, unmount as unmountRoomView } from '../ui/roomView.js';
+import { initRoomController } from '../webrtc/room.js';
 import { toast } from '../ui/toast.js';
 import { el, initials } from '../utils/dom.js';
 import { initThemeToggle } from '../utils/theme.js';
@@ -78,6 +80,8 @@ async function init() {
   mountChat(document.getElementById('app-main'), { currentUser: user });
   mountCallView(document.getElementById('call-root'));
   initCallController();
+  mountRoomView(document.getElementById('room-root'));
+  initRoomController();
 
   logoutButton.addEventListener('click', async () => {
     logoutButton.disabled = true;
@@ -85,6 +89,7 @@ async function init() {
       unmountChat();
       unmountSidebar();
       unmountCallView();
+      unmountRoomView();
       await api.post('/auth/logout');
       location.replace('/login.html');
     } catch {

@@ -26,7 +26,7 @@ Phase-2 extras:
 - [x] Browser notifications for new messages and incoming calls
 - [x] Live captions using the Web Speech API (where supported)
 - [x] Installable PWA (manifest and service worker for static assets only)
-- [ ] Group video calls (mesh, max 4 participants) and shareable meeting links with guest join
+- [x] Group video calls (mesh, max 4 participants) and shareable meeting links with guest join
 
 ## Getting started
 
@@ -74,6 +74,9 @@ Authentication is a JWT in an httpOnly `streamify_token` cookie.
 | GET    | `/api/conversations/:id/messages`   | History, cursor-paginated (`before`, `limit`)                 |
 | GET    | `/api/webrtc/ice-servers`           | STUN/TURN config for WebRTC (auth required)                   |
 | GET    | `/api/calls`                        | Call history                                                  |
+| POST   | `/api/meetings`                     | Create (or reuse) my meeting link                             |
+| GET    | `/api/meetings/:roomCode`           | Public meeting info for the join page                         |
+| POST   | `/api/meetings/:roomCode/join`      | Join as me, or as a guest `{ guestName }` (guest session)     |
 
 ## Scripts
 
@@ -129,7 +132,7 @@ Ambiguous requirements are resolved with the simplest sensible option and record
 - **Generated avatar by default:** the avatar is rendered from the user's initials; a photo can be uploaded in settings when Cloudinary is configured.
 - **Registration asks only for email + password;** display name, bio and languages are collected on the onboarding page.
 - **Uploads use Cloudinary's REST API** (fetch + crypto signature) instead of an extra SDK; files are sent as base64 JSON after client-side validation, keeping the dependency list small.
-- **Group calls (mesh) and meeting links with guest join were not implemented.** They require a multi-peer rewrite of the call subsystem and guest authentication; the 1:1 call flow, in-call chat, reactions, screen share and captions are complete instead. Everything else in the phase-2 list is implemented (see "Phase-2 extras" above).
+- **Group calls and meeting links share one room system.** A mesh room (max 4 people) is keyed either by a group conversation or by a meeting code; meeting guests get a lightweight temporary account so the rest of the app works unchanged. Group calls have no ringing - members join from the group chat or the link.
 
 ## License
 

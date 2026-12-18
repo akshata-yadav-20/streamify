@@ -7,6 +7,7 @@ import { el, clear } from '../utils/dom.js';
 import { clockTime, dayLabel, relativeTime } from '../utils/time.js';
 import { linkify } from '../utils/sanitize.js';
 import { startCall } from '../webrtc/call.js';
+import { startRoom } from '../webrtc/room.js';
 import { notify } from '../notifications.js';
 
 /**
@@ -94,16 +95,31 @@ function renderHeader() {
       typingEl
     ),
     isGroup
-      ? el(
-          'button',
-          {
-            class: 'btn btn--ghost',
-            type: 'button',
-            onClick: leaveGroup,
-            title: 'Leave this group',
-          },
-          'Leave'
-        )
+      ? [
+          el(
+            'button',
+            {
+              class: 'btn btn--ghost',
+              type: 'button',
+              onClick: () =>
+                startRoom({
+                  roomKey: `conversation:${conversation.id}`,
+                  title: conversation.name,
+                }),
+            },
+            '📞 Call'
+          ),
+          el(
+            'button',
+            {
+              class: 'btn btn--ghost',
+              type: 'button',
+              onClick: leaveGroup,
+              title: 'Leave this group',
+            },
+            'Leave'
+          ),
+        ]
       : el(
           'button',
           {

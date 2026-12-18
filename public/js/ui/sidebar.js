@@ -393,6 +393,22 @@ async function loadCalls() {
   }
 }
 
+/** Create a shareable meeting link and copy it to the clipboard. */
+async function createMeetingLink() {
+  try {
+    const { url } = await api.post('/meetings');
+    const absolute = `${location.origin}${url}`;
+    try {
+      await navigator.clipboard.writeText(absolute);
+      toast('Meeting link copied to clipboard', { type: 'success' });
+    } catch {
+      toast(`Meeting link: ${absolute}`, { type: 'info', timeout: 8000 });
+    }
+  } catch (error) {
+    toast(error.message, { type: 'error' });
+  }
+}
+
 /* ---------------- Search ---------------- */
 
 const relationActions = {
@@ -627,7 +643,21 @@ function build() {
         el('h3', { class: 'sidebar__section-title' }, 'Sent'),
         outgoingEl
       ),
-      el('div', { id: 'calls-panel', hidden: true }, callsListEl)
+      el(
+        'div',
+        { id: 'calls-panel', hidden: true },
+        el(
+          'div',
+          { class: 'sidebar__section-title-row' },
+          el('h3', { class: 'sidebar__section-title' }, 'Calls'),
+          el(
+            'button',
+            { class: 'sidebar__new-group', type: 'button', onClick: createMeetingLink },
+            'Meeting link'
+          )
+        ),
+        callsListEl
+      )
     ),
     groupDialog
   );
