@@ -79,6 +79,12 @@
   background: #0b0b14;
 }
 
+/* A shared screen must be fully visible - letterbox instead of cropping. */
+.call__remote-video--screen {
+  object-fit: contain;
+  background: #000;
+}
+
 .call__remote-placeholder {
   position: absolute;
   inset: 0;

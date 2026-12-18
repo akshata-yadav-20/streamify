@@ -128,11 +128,14 @@ async function startCall(friend, type = 'video') {
   callView.setStatus('Calling…');
 
   socket().emit('call:invite', { toUserId: friend.id, type }, (result) => {
-    if (result?.ok) state.call.id = result.callId;
-    else {
+    if (!result?.ok) {
       toast(result?.error ?? 'Could not start the call', { type: 'error' });
       cleanup();
+      return;
     }
+    if (state.call) state.call.id = result.callId;
+    // The user hung up before the server answered - cancel the ring.
+    else socket()?.emit('call:cancel', { callId: result.callId });
   });
 }
 
@@ -231,6 +234,8 @@ function onEnd({ callId, reason }) {
   if (!state.call || state.call.id !== callId) return;
 
   if (reason === 'timeout') toast('No answer', { type: 'error' });
+  else if (reason === 'peer-disconnected')
+    toast('The other person left the call', { type: 'info' });
   cleanup();
 }
 
@@ -262,7 +267,7 @@ function onBusy() {
 }
 
 function endCall() {
-  if (state.call) socket()?.emit('call:end', { callId: state.call.id });
+  if (state.call?.id) socket()?.emit('call:end', { callId: state.call.id });
   cleanup(); // always closes the overlay, even from an inconsistent state
 }
 

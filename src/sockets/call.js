@@ -237,4 +237,18 @@ export function initCall(io, socket) {
       from: { id: meId, name: socket.user.name },
     });
   });
+
+  // If a participant disconnects mid-call (closed tab, crash, lost network),
+  // end the call for the other side instead of leaving them hanging.
+  socket.on('disconnect', () => {
+    for (const call of [...activeCalls.values()]) {
+      if (call.callerId !== meId && call.calleeId !== meId) continue;
+      const otherId = call.callerId === meId ? call.calleeId : call.callerId;
+      io.to(`user:${otherId}`).emit('call:end', {
+        callId: call.id,
+        reason: 'peer-disconnected',
+      });
+      finishCall(call, call.acceptedAt ? 'completed' : 'cancelled');
+    }
+  });
 }

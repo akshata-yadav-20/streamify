@@ -180,6 +180,21 @@ console.log('invite after end:', afterAck.ok ? 'ok (expected)' : `rejected: ${af
 // Cancel that new ring so it does not linger.
 if (afterAck.ok) socketC.emit('call:cancel', { callId: afterAck.callId });
 
+// 10. If the peer disconnects mid-call, the other side is told to end it.
+const invite2 = await new Promise((resolve) =>
+  socketA.emit('call:invite', { toUserId: b.id }, resolve)
+);
+const accept2 = once(socketA, 'call:accept');
+socketB.emit('call:accept', { callId: invite2.callId });
+await accept2;
+const endOnDisconnect = once(socketA, 'call:end');
+socketB.close();
+const endEvent = await endOnDisconnect;
+console.log(
+  'end on peer disconnect:',
+  endEvent?.reason === 'peer-disconnected' ? 'yes (expected)' : 'NO (unexpected)'
+);
+
 socketA.close();
 socketB.close();
 socketC.close();

@@ -447,9 +447,15 @@ export function setScreenSharing(active) {
 }
 
 export function setRemoteMediaState({ kind, enabled }) {
-  if (kind === 'audio') setStatus(enabled ? 'Connected' : 'Peer muted their microphone');
-  else if (kind === 'video') setStatus(enabled ? 'Connected' : 'Peer turned off their camera');
-  else if (kind === 'screen') setStatus(enabled ? 'Peer is sharing their screen' : 'Connected');
+  if (kind === 'audio') {
+    setStatus(enabled ? 'Connected' : 'Peer muted their microphone');
+  } else if (kind === 'video') {
+    setStatus(enabled ? 'Connected' : 'Peer turned off their camera');
+  } else if (kind === 'screen') {
+    // Show the whole shared screen instead of cropping it like a camera feed.
+    remoteVideo.classList.toggle('call__remote-video--screen', enabled);
+    setStatus(enabled ? 'Peer is sharing their screen' : 'Connected');
+  }
 }
 
 /* ---------------- In-call chat ---------------- */
