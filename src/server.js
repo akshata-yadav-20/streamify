@@ -13,7 +13,8 @@ async function main() {
   const server = http.createServer(app);
   const io = new Server(server, {
     // Socket.io will only accept same-origin connections in production.
-    cors: env.nodeEnv === 'production' ? undefined : { origin: env.clientOrigin, credentials: true },
+    cors:
+      env.nodeEnv === 'production' ? undefined : { origin: env.clientOrigin, credentials: true },
   });
 
   initSockets(io);

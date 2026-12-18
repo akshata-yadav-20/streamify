@@ -8,8 +8,8 @@ Free video calling and real-time chat in the browser - no installs.
 
 MVP (in progress):
 
-- [ ] Auth (register / login / logout, JWT httpOnly cookie)
-- [ ] Onboarding profile
+- [x] Auth (register / login / logout, JWT httpOnly cookie)
+- [x] Onboarding profile
 - [ ] Friends, requests, blocking
 - [ ] Presence (online / offline / last seen)
 - [ ] 1:1 chat with typing indicators, receipts, unread counts, pagination
@@ -18,7 +18,7 @@ MVP (in progress):
 
 ## Getting started
 
-Requirements: Node.js >= 20, npm, and (for full functionality) a MongoDB instance.
+Requirements: Node.js >= 20 and npm. MongoDB is optional for local development.
 
 ```bash
 npm install
@@ -28,17 +28,33 @@ npm run dev
 
 Open http://localhost:3000.
 
-Without `MONGODB_URI` the server still boots and serves the frontend; the health route reports the database as disconnected.
+If `MONGODB_URI` is empty, the server runs an embedded MongoDB for local development
+(via `mongodb-memory-server`, data persisted in `.data/db`) - zero setup, no credentials.
+Set `MONGODB_URI` to use MongoDB Atlas or a local MongoDB server instead.
+
+## API
+
+All responses use the envelope `{ success: true, data }` or `{ success: false, message }`.
+Authentication is a JWT in an httpOnly `streamify_token` cookie.
+
+| Method | Route                | Description                                 |
+| ------ | -------------------- | ------------------------------------------- |
+| GET    | `/api/health`        | Health check (uptime, DB status)            |
+| POST   | `/api/auth/register` | Create account (email, password) and log in |
+| POST   | `/api/auth/login`    | Log in (email, password)                    |
+| POST   | `/api/auth/logout`   | Clear the session cookie                    |
+| GET    | `/api/auth/me`       | Current user (requires auth)                |
+| PATCH  | `/api/users/me`      | Update own profile / finish onboarding      |
 
 ## Scripts
 
-| Script | Purpose |
-| --- | --- |
-| `npm run dev` | Start with auto-restart (`node --watch`) |
-| `npm start` | Start the server |
-| `npm run lint` | ESLint |
-| `npm run format` | Prettier |
-| `npm test` | Tests (Node test runner / Jest in later phases) |
+| Script           | Purpose                                         |
+| ---------------- | ----------------------------------------------- |
+| `npm run dev`    | Start with auto-restart (`node --watch`)        |
+| `npm start`      | Start the server                                |
+| `npm run lint`   | ESLint                                          |
+| `npm run format` | Prettier                                        |
+| `npm test`       | Tests (Node test runner / Jest in later phases) |
 
 ## Environment variables
 
@@ -64,7 +80,9 @@ Ambiguous requirements are resolved with the simplest sensible option and record
 
 - **Consistent ESM backend** (`"type": "module"`) as allowed by the spec.
 - **No bundler:** multi-page vanilla frontend with ES modules and hash routing inside the app shell.
-- **Dev without MongoDB installed:** the server starts even when `MONGODB_URI` is empty, so the frontend can be developed independently; the health endpoint reports DB status.
+- **Embedded MongoDB for local dev:** when `MONGODB_URI` is empty, `mongodb-memory-server` runs a real MongoDB with data persisted in `.data/db` - the app works with zero setup while production uses Atlas.
+- **Generated avatar by default:** the avatar is rendered from the user's initials; photo upload (Cloudinary) arrives in Phase 5.
+- **Registration asks only for email + password;** display name, bio and languages are collected on the onboarding page.
 
 ## License
 

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Streamify</title>
+    <script src="/js/theme-init.js"></script>
+    <link rel="stylesheet" href="/css/themes.css" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/components.css" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="logo" href="/app.html">
+        <span class="logo__mark" aria-hidden="true">S</span>
+        Streamify
+      </a>
+
+      <div class="topbar__actions">
+        <button id="theme-toggle" class="theme-toggle" type="button">🌙 Dark</button>
+        <div class="user-chip">
+          <span id="user-avatar" class="avatar avatar--sm" aria-hidden="true">?</span>
+          <span id="user-name">…</span>
+        </div>
+        <button id="logout-button" class="btn btn--ghost" type="button">Log out</button>
+      </div>
+    </header>
+
+    <main class="container" style="padding-block: var(--space-6)">
+      <div id="loading-state" class="empty-state">
+        <div class="spinner" style="margin: 0 auto var(--space-3)"></div>
+        Loading…
+      </div>
+
+      <section id="app-content" hidden>
+        <h1 style="margin-bottom: var(--space-2)">
+          Welcome, <span id="welcome-name">there</span> 👋
+        </h1>
+        <p style="color: var(--color-text-muted); margin-bottom: var(--space-5)">
+          Your profile is ready. Friends, chat and video calls arrive in the next phases.
+        </p>
+
+        <div class="card empty-state">
+          <div class="empty-state__icon" aria-hidden="true">💬</div>
+          <p>No conversations yet.</p>
+          <p style="font-size: var(--text-sm)">
+            You will be able to search for friends and start chatting here.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="/js/pages/app.js"></script>
+  </body>
+</html>

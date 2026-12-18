@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Set up your profile - Streamify</title>
+    <script src="/js/theme-init.js"></script>
+    <link rel="stylesheet" href="/css/themes.css" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/components.css" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <div class="auth-shell">
+      <main class="onboarding-card card">
+        <header class="auth-header">
+          <h1>Set up your profile</h1>
+          <p>This is how friends will find and recognise you.</p>
+        </header>
+
+        <form id="onboarding-form" novalidate>
+          <div class="avatar-picker">
+            <span id="avatar-preview" class="avatar avatar--lg" aria-hidden="true">?</span>
+            <p class="field__hint">
+              Your avatar is generated from your initials. You can upload a photo later in settings.
+            </p>
+          </div>
+
+          <div class="field">
+            <label for="onboarding-name">Display name</label>
+            <input
+              class="input"
+              id="onboarding-name"
+              name="name"
+              type="text"
+              minlength="2"
+              maxlength="40"
+              autocomplete="nickname"
+              required
+            />
+          </div>
+
+          <div class="field">
+            <label for="onboarding-bio">Bio <span class="field__hint">(optional)</span></label>
+            <textarea
+              class="textarea"
+              id="onboarding-bio"
+              name="bio"
+              rows="3"
+              maxlength="280"
+              placeholder="A sentence about you…"
+            ></textarea>
+          </div>
+
+          <div class="language-grid">
+            <div class="field">
+              <label for="onboarding-native">Native language</label>
+              <select class="select" id="onboarding-native" name="nativeLanguage" required></select>
+            </div>
+
+            <div class="field">
+              <label for="onboarding-learning">Learning language</label>
+              <select
+                class="select"
+                id="onboarding-learning"
+                name="learningLanguage"
+                required
+              ></select>
+            </div>
+          </div>
+
+          <fieldset class="field" style="border: 0; padding: 0; margin: 0 0 var(--space-4)">
+            <legend class="field__hint" style="margin-bottom: var(--space-2)">Theme</legend>
+            <div class="theme-choice">
+              <label><input type="radio" name="theme" value="light" /> ☀️ Light</label>
+              <label><input type="radio" name="theme" value="dark" /> 🌙 Dark</label>
+              <label><input type="radio" name="theme" value="system" /> 💻 System</label>
+            </div>
+          </fieldset>
+
+          <button class="btn btn--block" type="submit">Finish setup</button>
+        </form>
+      </main>
+    </div>
+
+    <script type="module" src="/js/pages/onboarding.js"></script>
+  </body>
+</html>

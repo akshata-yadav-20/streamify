@@ -5,6 +5,12 @@ export default [
   { ignores: ['node_modules/**', 'coverage/**', '.data/**'] },
   js.configs.recommended,
   {
+    rules: {
+      // Express identifies error handlers by arity; `_next` must stay declared.
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none' }],
+    },
+  },
+  {
     // Backend, tooling and tests run in Node.
     files: ['src/**/*.js', 'tests/**/*.js', '*.js'],
     languageOptions: {

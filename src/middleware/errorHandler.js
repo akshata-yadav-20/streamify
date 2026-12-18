@@ -1,12 +1,15 @@
-/**
- * Consistent JSON error for unknown API routes.
- */
-export function notFound(req, res, next) {
+import path from 'node:path';
+import { publicDir } from '../config/paths.js';
+
+/** Consistent JSON error for unknown API routes, 404 page for the rest. */
+export function notFound(req, res) {
   if (req.path.startsWith('/api')) {
-    return res.status(404).json({ success: false, message: `Route not found: ${req.method} ${req.originalUrl}` });
+    return res
+      .status(404)
+      .json({ success: false, message: `Route not found: ${req.method} ${req.originalUrl}` });
   }
   if (req.accepts('html')) {
-    return res.status(404).sendFile('404.html', { root: 'public' });
+    return res.status(404).sendFile(path.join(publicDir, '404.html'));
   }
   return res.status(404).send('Not found');
 }

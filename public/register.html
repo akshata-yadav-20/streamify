@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Create account - Streamify</title>
+    <script src="/js/theme-init.js"></script>
+    <link rel="stylesheet" href="/css/themes.css" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/components.css" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <div class="auth-shell">
+      <main class="auth-card card">
+        <header class="auth-header">
+          <a class="logo" href="/">
+            <span class="logo__mark" aria-hidden="true">S</span>
+            Streamify
+          </a>
+          <h1>Create your account</h1>
+          <p>Free video calls and chat - no installs.</p>
+        </header>
+
+        <form id="register-form" novalidate>
+          <div class="field">
+            <label for="register-email">Email</label>
+            <input
+              class="input"
+              id="register-email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="field">
+            <label for="register-password">Password</label>
+            <input
+              class="input"
+              id="register-password"
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              required
+            />
+            <span class="field__hint">At least 8 characters.</span>
+          </div>
+
+          <div class="field">
+            <label for="register-confirm">Confirm password</label>
+            <input
+              class="input"
+              id="register-confirm"
+              name="confirm"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              required
+            />
+          </div>
+
+          <button class="btn btn--block" type="submit">Create account</button>
+        </form>
+
+        <footer class="auth-footer">
+          Already have an account? <a href="/login.html">Log in</a>
+        </footer>
+      </main>
+    </div>
+
+    <script type="module" src="/js/pages/register.js"></script>
+  </body>
+</html>

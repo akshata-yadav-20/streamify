@@ -1,18 +1,16 @@
 import express from 'express';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import helmet from 'helmet';
 import compression from 'compression';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { env, isProduction, isTest } from './config/env.js';
 import { dbStatus } from './config/db.js';
+import { publicDir } from './config/paths.js';
+import { apiRoutes } from './routes/index.js';
+import { mongoSanitizeMiddleware } from './utils/sanitize.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const publicDir = path.join(__dirname, '..', 'public');
 
 export function createApp() {
   const app = express();
@@ -24,6 +22,7 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: false }));
   app.use(cookieParser());
+  app.use(mongoSanitizeMiddleware);
 
   // Same origin in production - CORS is only needed during local development
   // when a separate dev origin is used.
@@ -41,7 +40,7 @@ export function createApp() {
     })
   );
 
-  app.get('/api/health', (req, res) => {
+  app.get('/api/health', (_req, res) => {
     res.json({
       success: true,
       status: 'ok',
@@ -50,6 +49,8 @@ export function createApp() {
       timestamp: new Date().toISOString(),
     });
   });
+
+  app.use('/api', apiRoutes);
 
   // Static frontend - one origin serves API, sockets and the app.
   app.use(express.static(publicDir, { index: 'index.html' }));

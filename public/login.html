@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Log in - Streamify</title>
+    <script src="/js/theme-init.js"></script>
+    <link rel="stylesheet" href="/css/themes.css" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/components.css" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <div class="auth-shell">
+      <main class="auth-card card">
+        <header class="auth-header">
+          <a class="logo" href="/">
+            <span class="logo__mark" aria-hidden="true">S</span>
+            Streamify
+          </a>
+          <h1>Welcome back</h1>
+          <p>Log in to keep the conversation going.</p>
+        </header>
+
+        <form id="login-form" novalidate>
+          <div class="field">
+            <label for="login-email">Email</label>
+            <input
+              class="input"
+              id="login-email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="field">
+            <label for="login-password">Password</label>
+            <input
+              class="input"
+              id="login-password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              minlength="8"
+              required
+            />
+          </div>
+
+          <button class="btn btn--block" type="submit">Log in</button>
+        </form>
+
+        <footer class="auth-footer">
+          New to Streamify? <a href="/register.html">Create an account</a>
+        </footer>
+      </main>
+    </div>
+
+    <script type="module" src="/js/pages/login.js"></script>
+  </body>
+</html>
