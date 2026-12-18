@@ -14,7 +14,7 @@ MVP (in progress):
 - [x] Presence (online / offline / last seen)
 - [x] 1:1 chat with typing indicators, receipts, unread counts, pagination
 - [x] 1:1 video calls with device picker, mute, camera toggle, call history
-- [ ] Settings: profile, avatar, theme, password
+- [x] Settings: profile, theme, password change (avatar upload when Cloudinary is configured)
 
 ## Getting started
 
@@ -46,6 +46,8 @@ Authentication is a JWT in an httpOnly `streamify_token` cookie.
 | GET    | `/api/auth/me`                      | Current user (requires auth)                                  |
 | PATCH  | `/api/users/me`                     | Update own profile / finish onboarding                        |
 | GET    | `/api/users/search?q=`              | Search people by display name                                 |
+| POST   | `/api/users/me/avatar`              | Upload avatar `{ dataUrl }` (PNG/JPEG/WebP, ≤ ~500 KB)        |
+| PUT    | `/api/users/me/password`            | Change password `{ currentPassword, newPassword }`            |
 | POST   | `/api/users/:userId/block`          | Block a user (removes friendship)                             |
 | DELETE | `/api/users/:userId/block`          | Unblock a user                                                |
 | GET    | `/api/friends`                      | Friends list with live presence                               |
@@ -74,6 +76,15 @@ Authentication is a JWT in an httpOnly `streamify_token` cookie.
 ## Environment variables
 
 See [`.env.example`](.env.example). Secrets are never committed.
+
+## Security
+
+- JWT in an httpOnly, SameSite=Lax cookie (Secure in production); bcrypt (cost 12) password hashing.
+- Every REST route and socket event enforces authorization server-side; user ids always come from the session, never from client payloads.
+- Input validation middleware on all request bodies; NoSQL operator-injection keys stripped from body, params and query.
+- Helmet (CSP, etc.), rate limiting (global + stricter on auth and uploads), 1 MB JSON body cap.
+- Message length caps, MIME whitelist + size cap for avatars, and no secrets in frontend code (TURN credentials are handed out through an authenticated endpoint).
+- User content is never rendered with `innerHTML` - text nodes and safe linkification only.
 
 ## Architecture
 

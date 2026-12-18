@@ -7,24 +7,38 @@ import { mount as mountChat, unmount as unmountChat } from '../ui/chat.js';
 import { mount as mountCallView, unmount as unmountCallView } from '../ui/callView.js';
 import { initCallController } from '../webrtc/call.js';
 import { toast } from '../ui/toast.js';
-import { initials } from '../utils/dom.js';
+import { el, initials } from '../utils/dom.js';
 import { initThemeToggle } from '../utils/theme.js';
 
 const nameEl = document.getElementById('user-name');
 const avatarEl = document.getElementById('user-avatar');
 const logoutButton = document.getElementById('logout-button');
 
+function renderUserChip(user) {
+  nameEl.textContent = user.name;
+  avatarEl.replaceChildren();
+  if (user.avatarUrl) avatarEl.append(el('img', { src: user.avatarUrl, alt: '' }));
+  else avatarEl.textContent = initials(user.name);
+}
+
 async function init() {
   const user = await requireSession();
   if (!user) return;
 
-  store.subscribe('user', (current) => {
-    nameEl.textContent = current.name;
-    avatarEl.textContent = initials(current.name);
-  });
+  store.subscribe('user', renderUserChip);
   store.set('user', user);
 
-  initThemeToggle(document.getElementById('theme-toggle'));
+  initThemeToggle(document.getElementById('theme-toggle'), (theme) => {
+    api.patch('/users/me', { theme }).catch(() => {
+      /* Non-critical: the choice is still applied locally. */
+    });
+    const current = store.get('user');
+    if (current) store.set('user', { ...current, theme });
+  });
+
+  window.addEventListener('offline', () => toast('You are offline', { type: 'error' }));
+  window.addEventListener('online', () => toast('Back online', { type: 'success' }));
+
   connectSocket();
 
   mountSidebar(document.getElementById('sidebar'));

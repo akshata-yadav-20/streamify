@@ -36,8 +36,9 @@ export function effectiveTheme() {
 /**
  * Wire a button to toggle light/dark, updating its label and the page.
  * @param {HTMLButtonElement} button
+ * @param {(theme: 'light'|'dark') => void} [onChange]
  */
-export function initThemeToggle(button) {
+export function initThemeToggle(button, onChange) {
   const render = () => {
     const next = effectiveTheme() === 'dark' ? 'light' : 'dark';
     button.textContent = next === 'dark' ? '🌙 Dark' : '☀️ Light';
@@ -45,8 +46,10 @@ export function initThemeToggle(button) {
   };
 
   button.addEventListener('click', () => {
-    applyTheme(effectiveTheme() === 'dark' ? 'light' : 'dark');
+    const next = effectiveTheme() === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
     render();
+    onChange?.(next);
   });
 
   render();

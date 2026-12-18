@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Settings - Streamify</title>
+    <script src="/js/theme-init.js"></script>
+    <link rel="stylesheet" href="/css/themes.css" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/components.css" />
+    <link rel="stylesheet" href="/css/settings.css" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="topbar">
+      <a class="logo" href="/app.html">
+        <span class="logo__mark" aria-hidden="true">S</span>
+        Streamify
+      </a>
+      <div class="topbar__actions">
+        <button id="theme-toggle" class="theme-toggle" type="button">🌙 Dark</button>
+        <a class="btn btn--ghost" href="/app.html">← Back to app</a>
+      </div>
+    </header>
+
+    <main class="container settings-main" id="main">
+      <h1>Settings</h1>
+
+      <section class="card settings-card" aria-labelledby="profile-heading">
+        <h2 id="profile-heading">Profile</h2>
+
+        <div class="avatar-editor">
+          <span id="avatar-preview" class="avatar avatar--lg" aria-hidden="true">?</span>
+          <div class="avatar-editor__controls">
+            <label class="btn btn--ghost" for="avatar-input">Change photo</label>
+            <input
+              id="avatar-input"
+              class="visually-hidden"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+            />
+            <p class="field__hint">
+              PNG, JPEG or WebP - resized automatically. Uploads require Cloudinary keys on the
+              server.
+            </p>
+          </div>
+        </div>
+
+        <form id="profile-form" novalidate>
+          <div class="field">
+            <label for="settings-name">Display name</label>
+            <input
+              class="input"
+              id="settings-name"
+              name="name"
+              type="text"
+              minlength="2"
+              maxlength="40"
+              required
+            />
+          </div>
+
+          <div class="field">
+            <label for="settings-bio">Bio <span class="field__hint">(optional)</span></label>
+            <textarea
+              class="textarea"
+              id="settings-bio"
+              name="bio"
+              rows="3"
+              maxlength="280"
+            ></textarea>
+          </div>
+
+          <div class="language-grid">
+            <div class="field">
+              <label for="settings-native">Native language</label>
+              <select class="select" id="settings-native" name="nativeLanguage"></select>
+            </div>
+            <div class="field">
+              <label for="settings-learning">Learning language</label>
+              <select class="select" id="settings-learning" name="learningLanguage"></select>
+            </div>
+          </div>
+
+          <fieldset class="field" style="border: 0; padding: 0; margin: 0 0 var(--space-4)">
+            <legend class="field__hint" style="margin-bottom: var(--space-2)">Theme</legend>
+            <div class="theme-choice">
+              <label><input type="radio" name="theme" value="light" /> ☀️ Light</label>
+              <label><input type="radio" name="theme" value="dark" /> 🌙 Dark</label>
+              <label><input type="radio" name="theme" value="system" /> 💻 System</label>
+            </div>
+          </fieldset>
+
+          <button class="btn" type="submit">Save profile</button>
+        </form>
+      </section>
+
+      <section class="card settings-card" aria-labelledby="password-heading">
+        <h2 id="password-heading">Change password</h2>
+        <form id="password-form" novalidate>
+          <div class="field">
+            <label for="password-current">Current password</label>
+            <input
+              class="input"
+              id="password-current"
+              name="currentPassword"
+              type="password"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="password-new">New password</label>
+            <input
+              class="input"
+              id="password-new"
+              name="newPassword"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              required
+            />
+            <span class="field__hint">At least 8 characters.</span>
+          </div>
+          <div class="field">
+            <label for="password-confirm">Confirm new password</label>
+            <input
+              class="input"
+              id="password-confirm"
+              name="confirm"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              required
+            />
+          </div>
+          <button class="btn" type="submit">Update password</button>
+        </form>
+      </section>
+    </main>
+
+    <script type="module" src="/js/pages/settings.js"></script>
+  </body>
+</html>

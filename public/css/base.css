@@ -64,6 +64,24 @@ button {
   outline-offset: 2px;
 }
 
+/* Keyboard users can jump straight to the content. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 3000;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-md);
+}
+
+.skip-link:focus {
+  left: var(--space-2);
+  top: var(--space-2);
+}
+
 /* ---------- Buttons ---------- */
 .btn {
   display: inline-flex;

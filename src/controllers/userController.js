@@ -6,6 +6,8 @@ import { sameId } from '../utils/ids.js';
 import { escapeRegex } from '../utils/text.js';
 import { isOnline } from '../sockets/presence.js';
 import { getIO } from '../sockets/io.js';
+import { uploadImage } from '../utils/cloudinary.js';
+import { hashPassword, verifyPassword } from '../utils/passwords.js';
 
 /** Profile fields a user may edit about themselves. */
 const EDITABLE_FIELDS = ['name', 'bio', 'nativeLanguage', 'learningLanguage', 'theme', 'avatarUrl'];
@@ -31,6 +33,46 @@ export async function updateMe(req, res) {
 
   await user.save();
   res.json({ success: true, data: { user: user.toPublicJSON() } });
+}
+
+/** Allowed avatar image payloads: PNG, JPEG or WebP as a base64 data URL. */
+const AVATAR_DATA_URL = /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/;
+const MAX_AVATAR_CHARS = 700_000; // ~500 KB after base64
+
+/** POST /api/users/me/avatar { dataUrl } - upload and store a new avatar. */
+export async function uploadAvatar(req, res) {
+  const { dataUrl } = req.body;
+
+  if (typeof dataUrl !== 'string' || !AVATAR_DATA_URL.test(dataUrl)) {
+    throw httpError(400, 'Only PNG, JPEG or WebP images are allowed');
+  }
+  if (dataUrl.length > MAX_AVATAR_CHARS) {
+    throw httpError(413, 'Avatar image is too large (max ~500 KB)');
+  }
+
+  const avatarUrl = await uploadImage(dataUrl);
+  req.user.avatarUrl = avatarUrl;
+  await req.user.save();
+
+  res.json({ success: true, data: { user: req.user.toPublicJSON() } });
+}
+
+/** PUT /api/users/me/password { currentPassword, newPassword } */
+export async function changePassword(req, res) {
+  const { currentPassword, newPassword } = req.body;
+
+  const user = await User.findById(req.user._id).select('+passwordHash');
+  if (!user || !(await verifyPassword(currentPassword, user.passwordHash))) {
+    throw httpError(401, 'Current password is incorrect');
+  }
+  if (currentPassword === newPassword) {
+    throw httpError(400, 'New password must be different from the current one');
+  }
+
+  user.passwordHash = await hashPassword(newPassword);
+  await user.save();
+
+  res.json({ success: true, data: { message: 'Password updated' } });
 }
 
 /**

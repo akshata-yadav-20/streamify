@@ -1,9 +1,7 @@
-import bcrypt from 'bcrypt';
 import { User } from '../models/User.js';
 import { signToken, authCookieOptions, AUTH_COOKIE } from '../utils/token.js';
+import { hashPassword, verifyPassword } from '../utils/passwords.js';
 import { httpError } from '../utils/asyncHandler.js';
-
-const BCRYPT_COST = 12;
 
 /** POST /api/auth/register */
 export async function register(req, res) {
@@ -13,7 +11,7 @@ export async function register(req, res) {
   if (existing) throw httpError(409, 'An account with this email already exists');
 
   const name = email.split('@')[0].slice(0, 40);
-  const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
+  const passwordHash = await hashPassword(password);
 
   let user;
   try {
@@ -34,7 +32,7 @@ export async function login(req, res) {
 
   const user = await User.findOne({ email: email.toLowerCase() }).select('+passwordHash');
   // Same message for unknown email and wrong password - no account probing.
-  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+  if (!user || !(await verifyPassword(password, user.passwordHash))) {
     throw httpError(401, 'Invalid email or password');
   }
 

@@ -1,0 +1,41 @@
+/* Settings page */
+.settings-main {
+  max-width: 720px;
+  padding-block: var(--space-6);
+}
+
+.settings-main h1 {
+  margin-bottom: var(--space-5);
+}
+
+.settings-card {
+  padding: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.settings-card h2 {
+  font-size: var(--text-lg);
+  margin-bottom: var(--space-4);
+}
+
+.avatar-editor {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.avatar-editor__controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.avatar-editor__controls .btn {
+  cursor: pointer;
+}
+
+.avatar-editor__controls p {
+  margin: 0;
+}
