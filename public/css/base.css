@@ -64,6 +64,11 @@ button {
   outline-offset: 2px;
 }
 
+/* The hidden attribute must always win over component display rules. */
+[hidden] {
+  display: none !important;
+}
+
 /* Keyboard users can jump straight to the content. */
 .skip-link {
   position: absolute;
