@@ -94,7 +94,7 @@ function renderHeader() {
       statusEl,
       typingEl
     ),
-    isGroup
+    ...(isGroup
       ? [
           el(
             'button',
@@ -120,15 +120,17 @@ function renderHeader() {
             'Leave'
           ),
         ]
-      : el(
-          'button',
-          {
-            class: 'btn btn--ghost chat__call',
-            type: 'button',
-            onClick: () => startCall(conversation.otherUser),
-          },
-          '📞 Call'
-        )
+      : [
+          el(
+            'button',
+            {
+              class: 'btn btn--ghost chat__call',
+              type: 'button',
+              onClick: () => startCall(conversation.otherUser),
+            },
+            '📞 Call'
+          ),
+        ])
   );
 }
 
@@ -801,6 +803,10 @@ function onTypingStop({ conversationId, userId }) {
   hideTyping();
 }
 
+function onConversationUpdate() {
+  refreshConversations(); // a group was created/changed/left - refresh the list
+}
+
 /* ---------------- Build / lifecycle ---------------- */
 
 function build() {
@@ -913,6 +919,7 @@ export function mount(container, { currentUser } = {}) {
   socket?.on('message:deleted', onDeleted);
   socket?.on('typing:start', onTypingStart);
   socket?.on('typing:stop', onTypingStop);
+  socket?.on('conversation:update', onConversationUpdate);
 
   const unsubActive = store.subscribe('activeChat', (payload) => {
     if (!payload) closeChat();
@@ -939,6 +946,7 @@ export function mount(container, { currentUser } = {}) {
     () => socket?.off('message:deleted', onDeleted),
     () => socket?.off('typing:start', onTypingStart),
     () => socket?.off('typing:stop', onTypingStop),
+    () => socket?.off('conversation:update', onConversationUpdate),
     unsubActive,
     unsubPresence,
     unsubConversations,

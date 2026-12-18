@@ -29,6 +29,15 @@ export default [
     },
   },
   {
+    // The browser-driven e2e script: Node, but page.evaluate callbacks run in the browser.
+    files: ['tests/manual/e2e-full.mjs'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: { ...globals.node, ...globals.browser, fetch: 'readonly' },
+    },
+  },
+  {
     // Frontend is plain browser JavaScript (ES modules).
     files: ['public/js/**/*.js'],
     languageOptions: {
