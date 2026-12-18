@@ -1,0 +1,151 @@
+import crypto from 'node:crypto';
+import { CallLog } from '../models/CallLog.js';
+import { FriendRequest } from '../models/FriendRequest.js';
+
+/**
+ * 1:1 call signaling over Socket.io (WebRTC SDP/ICE relay).
+ *
+ * The server owns the call lifecycle:
+ * - call ids are generated server-side,
+ * - relaying is only allowed between the two participants of an active call,
+ * - a busy callee is reported instead of ringing,
+ * - unanswered calls time out after 30s,
+ * - every finished call is written to CallLog.
+ */
+
+const RING_TIMEOUT_MS = 30_000;
+const activeCalls = new Map(); // callId -> call state
+
+async function areFriends(a, b) {
+  return Boolean(
+    await FriendRequest.findOne({
+      status: 'accepted',
+      $or: [
+        { from: a, to: b },
+        { from: b, to: a },
+      ],
+    })
+  );
+}
+
+function activeCallOf(userId) {
+  for (const call of activeCalls.values()) {
+    if (call.callerId === userId || call.calleeId === userId) return call;
+  }
+  return null;
+}
+
+function finishCall(call, status) {
+  if (call.timeout) clearTimeout(call.timeout);
+  activeCalls.delete(call.id);
+
+  const endedAt = new Date();
+  const duration = call.acceptedAt
+    ? Math.max(0, Math.round((endedAt.getTime() - call.acceptedAt.getTime()) / 1000))
+    : 0;
+
+  CallLog.create({
+    caller: call.callerId,
+    participants: [call.callerId, call.calleeId],
+    type: call.type,
+    status,
+    startedAt: call.createdAt,
+    endedAt,
+    duration,
+  }).catch((err) => console.error('[call] failed to save call log', err));
+}
+
+/** Relay an event to the other participant of a call the socket belongs to. */
+function relayToOther(io, socket, callId, event, payload = {}) {
+  const call = activeCalls.get(String(callId ?? ''));
+  if (!call) return null;
+
+  const meId = socket.user.id;
+  if (call.callerId !== meId && call.calleeId !== meId) return null;
+
+  const otherId = call.callerId === meId ? call.calleeId : call.callerId;
+  io.to(`user:${otherId}`).emit(event, { callId: call.id, ...payload });
+  return call;
+}
+
+export function initCall(io, socket) {
+  const meId = socket.user.id;
+
+  socket.on('call:invite', async (payload, ack = () => {}) => {
+    try {
+      const toUserId = String(payload?.toUserId ?? '');
+      if (!toUserId || toUserId === meId) throw new Error('Invalid call target');
+      if (!(await areFriends(meId, toUserId))) throw new Error('You can only call friends');
+      if (activeCallOf(meId)) throw new Error('You are already in a call');
+
+      if (activeCallOf(toUserId)) {
+        socket.emit('call:busy', { toUserId });
+        ack({ ok: false, error: 'User is busy' });
+        return;
+      }
+
+      const call = {
+        id: crypto.randomUUID(),
+        callerId: meId,
+        calleeId: toUserId,
+        type: payload?.type === 'audio' ? 'audio' : 'video',
+        status: 'ringing',
+        createdAt: new Date(),
+        acceptedAt: null,
+        timeout: null,
+      };
+      activeCalls.set(call.id, call);
+
+      call.timeout = setTimeout(() => {
+        io.to(`user:${call.callerId}`).emit('call:end', { callId: call.id, reason: 'timeout' });
+        io.to(`user:${call.calleeId}`).emit('call:end', { callId: call.id, reason: 'timeout' });
+        finishCall(call, 'missed');
+      }, RING_TIMEOUT_MS);
+
+      io.to(`user:${toUserId}`).emit('call:invite', {
+        callId: call.id,
+        from: { id: meId, name: socket.user.name, avatarUrl: socket.user.avatarUrl },
+        type: call.type,
+      });
+
+      ack({ ok: true, callId: call.id });
+    } catch (err) {
+      ack({ ok: false, error: err.message });
+    }
+  });
+
+  socket.on('call:ringing', ({ callId } = {}) => {
+    relayToOther(io, socket, callId, 'call:ringing');
+  });
+
+  socket.on('call:accept', ({ callId } = {}) => {
+    const call = relayToOther(io, socket, callId, 'call:accept');
+    if (!call || call.acceptedAt) return;
+    call.acceptedAt = new Date();
+    call.status = 'accepted';
+    if (call.timeout) clearTimeout(call.timeout);
+  });
+
+  socket.on('call:decline', ({ callId } = {}) => {
+    const call = relayToOther(io, socket, callId, 'call:decline');
+    if (call) finishCall(call, 'declined');
+  });
+
+  socket.on('call:cancel', ({ callId } = {}) => {
+    const call = relayToOther(io, socket, callId, 'call:cancel');
+    if (call) finishCall(call, 'cancelled');
+  });
+
+  socket.on('call:end', ({ callId } = {}) => {
+    const call = relayToOther(io, socket, callId, 'call:end', { reason: 'hangup' });
+    if (call) finishCall(call, call.acceptedAt ? 'completed' : 'cancelled');
+  });
+
+  // SDP / ICE / media-state relay only (WebRTC does the rest).
+  for (const event of ['call:offer', 'call:answer', 'call:ice-candidate', 'call:toggle-media']) {
+    socket.on(event, (payload = {}) => {
+      const { callId, ...rest } = payload;
+      relayToOther(io, socket, callId, event, rest);
+    });
+  }
+}

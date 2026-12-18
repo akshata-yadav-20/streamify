@@ -13,7 +13,7 @@ MVP (in progress):
 - [x] Friends, requests, blocking
 - [x] Presence (online / offline / last seen)
 - [x] 1:1 chat with typing indicators, receipts, unread counts, pagination
-- [ ] 1:1 video calls with device picker, mute, camera toggle, call history
+- [x] 1:1 video calls with device picker, mute, camera toggle, call history
 - [ ] Settings: profile, avatar, theme, password
 
 ## Getting started
@@ -58,6 +58,8 @@ Authentication is a JWT in an httpOnly `streamify_token` cookie.
 | GET    | `/api/conversations`                | My conversations with unread counts                           |
 | POST   | `/api/conversations`                | Open/create a direct chat `{ userId }` (friends only)         |
 | GET    | `/api/conversations/:id/messages`   | History, cursor-paginated (`before`, `limit`)                 |
+| GET    | `/api/webrtc/ice-servers`           | STUN/TURN config for WebRTC (auth required)                   |
+| GET    | `/api/calls`                        | Call history                                                  |
 
 ## Scripts
 

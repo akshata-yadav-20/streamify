@@ -4,6 +4,8 @@ import { store } from '../store.js';
 import { connectSocket } from '../socket.js';
 import { mount as mountSidebar, unmount as unmountSidebar } from '../ui/sidebar.js';
 import { mount as mountChat, unmount as unmountChat } from '../ui/chat.js';
+import { mount as mountCallView, unmount as unmountCallView } from '../ui/callView.js';
+import { initCallController } from '../webrtc/call.js';
 import { toast } from '../ui/toast.js';
 import { initials } from '../utils/dom.js';
 import { initThemeToggle } from '../utils/theme.js';
@@ -27,12 +29,15 @@ async function init() {
 
   mountSidebar(document.getElementById('sidebar'));
   mountChat(document.getElementById('app-main'), { currentUser: user });
+  mountCallView(document.getElementById('call-root'));
+  initCallController();
 
   logoutButton.addEventListener('click', async () => {
     logoutButton.disabled = true;
     try {
       unmountChat();
       unmountSidebar();
+      unmountCallView();
       await api.post('/auth/logout');
       location.replace('/login.html');
     } catch {

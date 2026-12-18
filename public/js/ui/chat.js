@@ -6,6 +6,7 @@ import { avatarNode } from './avatar.js';
 import { el, clear } from '../utils/dom.js';
 import { clockTime, dayLabel, relativeTime } from '../utils/time.js';
 import { linkify } from '../utils/sanitize.js';
+import { startCall } from '../webrtc/call.js';
 
 /**
  * Chat pane: conversation header, message history with upward pagination,
@@ -81,8 +82,7 @@ function renderHeader() {
       {
         class: 'btn btn--ghost chat__call',
         type: 'button',
-        disabled: true,
-        title: 'Video calls arrive in Phase 4',
+        onClick: () => startCall(other),
       },
       '📞 Call'
     )

@@ -4,7 +4,7 @@ import { getSocket } from '../socket.js';
 import { toast } from './toast.js';
 import { avatarNode } from './avatar.js';
 import { el, clear } from '../utils/dom.js';
-import { relativeTime } from '../utils/time.js';
+import { relativeTime, formatDuration } from '../utils/time.js';
 
 /**
  * Sidebar: friends list with live presence and unread badges, request inbox
@@ -15,6 +15,7 @@ let root = null;
 let friendsListEl = null;
 let incomingEl = null;
 let outgoingEl = null;
+let callsListEl = null;
 let searchResultsEl = null;
 let searchInput = null;
 let requestsBadge = null;
@@ -315,6 +316,56 @@ async function runSearch() {
   }
 }
 
+/* ---------------- Call history ---------------- */
+
+function renderCalls(calls) {
+  clear(callsListEl);
+
+  if (calls.length === 0) {
+    callsListEl.append(el('li', { class: 'empty-state empty-state--sm' }, 'No calls yet.'));
+    return;
+  }
+
+  const me = store.get('user');
+  for (const call of calls) {
+    const outgoing = call.caller?.id === me?.id;
+    const other = outgoing ? call.participants.find((p) => p.id !== me?.id) : call.caller;
+
+    let result = 'Cancelled';
+    if (call.status === 'missed') result = 'Missed';
+    else if (call.status === 'declined') result = 'Declined';
+    else if (call.status === 'completed') result = formatDuration(call.duration);
+
+    callsListEl.append(
+      el(
+        'li',
+        { class: `friend-item${call.status === 'missed' ? ' call-item--missed' : ''}` },
+        avatarNode(other ?? { name: 'Unknown' }),
+        el(
+          'div',
+          { class: 'friend-item__info' },
+          el('span', { class: 'friend-item__name' }, other?.name ?? 'Unknown'),
+          el(
+            'span',
+            { class: 'friend-item__status' },
+            `${outgoing ? '↗ Outgoing' : '↙ Incoming'} · ${relativeTime(call.startedAt)}`
+          )
+        ),
+        el('span', { class: 'call-item__result' }, result)
+      )
+    );
+  }
+}
+
+async function loadCalls() {
+  try {
+    const { calls } = await api.get('/calls');
+    renderCalls(calls);
+  } catch (error) {
+    toast(error.message, { type: 'error' });
+  }
+}
+
 /* ---------------- Wiring ---------------- */
 
 async function loadAll() {
@@ -344,6 +395,8 @@ function switchTab(tab) {
   }
   root.querySelector('#friends-panel').hidden = tab !== 'friends';
   root.querySelector('#requests-panel').hidden = tab !== 'requests';
+  root.querySelector('#calls-panel').hidden = tab !== 'calls';
+  if (tab === 'calls') loadCalls();
 }
 
 function build() {
@@ -391,9 +444,23 @@ function build() {
     requestsBadge
   );
 
+  const callsTab = el(
+    'button',
+    {
+      type: 'button',
+      class: 'sidebar__tab',
+      dataset: { tab: 'calls' },
+      role: 'tab',
+      'aria-selected': 'false',
+      onClick: () => switchTab('calls'),
+    },
+    'Calls'
+  );
+
   friendsListEl = el('ul', { class: 'friend-list', 'aria-label': 'Friends' });
   incomingEl = el('ul', { class: 'friend-list', 'aria-label': 'Incoming requests' });
   outgoingEl = el('ul', { class: 'friend-list', 'aria-label': 'Sent requests' });
+  callsListEl = el('ul', { class: 'friend-list', 'aria-label': 'Call history' });
 
   root.append(
     el(
@@ -403,7 +470,7 @@ function build() {
       searchInput,
       searchResultsEl
     ),
-    el('div', { class: 'sidebar__tabs', role: 'tablist' }, friendsTab, requestsTab),
+    el('div', { class: 'sidebar__tabs', role: 'tablist' }, friendsTab, requestsTab, callsTab),
     el(
       'div',
       { class: 'sidebar__body' },
@@ -415,7 +482,8 @@ function build() {
         incomingEl,
         el('h3', { class: 'sidebar__section-title' }, 'Sent'),
         outgoingEl
-      )
+      ),
+      el('div', { id: 'calls-panel', hidden: true }, callsListEl)
     )
   );
 }

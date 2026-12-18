@@ -66,11 +66,30 @@ Message shape:
 }
 ```
 
-## Planned events
+## Calls
 
-### Calls (Phase 4)
+1:1 call signaling. The server owns the call lifecycle: it generates call ids,
+only relays between participants of an active call, reports busy users, times
+out unanswered calls after 30s, and writes a `CallLog` for every finished call.
+Media itself never touches the server - it flows peer-to-peer over WebRTC.
 
-- `call:invite`, `call:ringing`, `call:accept`, `call:decline`, `call:cancel`, `call:busy`,
-  `call:offer`, `call:answer`, `call:ice-candidate`, `call:end`, `call:toggle-media`
+| Event                | Direction                | Payload                                           | Notes                                                                |
+| -------------------- | ------------------------ | ------------------------------------------------- | -------------------------------------------------------------------- |
+| `call:invite`        | client → server          | `{ toUserId, type }` + ack                        | Ack: `{ ok: true, callId }` or `{ ok: false, error }`. Friends only. |
+| `call:invite`        | server → client          | `{ callId, from: { id, name, avatarUrl }, type }` | Rings the callee.                                                    |
+| `call:ringing`       | client → server → client | `{ callId }`                                      | Callee's device is ringing.                                          |
+| `call:accept`        | client → server → client | `{ callId }`                                      | Callee picked up - caller starts the WebRTC offer.                   |
+| `call:decline`       | client → server → client | `{ callId }`                                      | Callee refused.                                                      |
+| `call:cancel`        | client → server → client | `{ callId }`                                      | Caller hung up before pickup.                                        |
+| `call:busy`          | server → client          | `{ toUserId }`                                    | Callee is already in a call.                                         |
+| `call:offer`         | client → server → client | `{ callId, sdp }`                                 | WebRTC SDP offer (perfect negotiation).                              |
+| `call:answer`        | client → server → client | `{ callId, sdp }`                                 | WebRTC SDP answer.                                                   |
+| `call:ice-candidate` | client → server → client | `{ callId, candidate }`                           | Trickled ICE candidate.                                              |
+| `call:toggle-media`  | client → server → client | `{ callId, kind, enabled }`                       | Mic/camera state for the "peer muted" hint.                          |
+| `call:end`           | client → server → client | `{ callId }` / `{ callId, reason }`               | `reason` is `hangup` or `timeout` (30s ring limit).                  |
 
-Relaying is only allowed between friends (or conversation participants), enforced server-side.
+Call history is available over REST at `GET /api/calls`.
+
+WebRTC details on the client: perfect negotiation (caller impolite, callee polite),
+ICE candidates queued until the peer exists, ICE restart on connection failure,
+and every track stopped / peer closed when the call ends or the page unloads.
